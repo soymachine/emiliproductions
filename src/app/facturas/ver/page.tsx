@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/dates";
 import { formatEuros, lineTotalCents } from "@/lib/money";
 import { buildInvoicePdf, type BuiltPdf } from "@/lib/pdf/download";
 import { PdfPreview } from "@/components/PdfPreview";
+import { RichDescription } from "@/components/RichDescription";
 import { useAsync } from "@/lib/useAsync";
 
 export default function Page() {
@@ -99,7 +100,7 @@ function InvoiceView() {
                 {inv.lines.map((l, i) => (
                   <tr key={i}>
                     <td className="px-4 py-3">
-                      <p className="whitespace-pre-line font-medium">{l.description}</p>
+                      <RichDescription text={l.description} />
                       {(l.widthMm && l.heightMm) || l.color || l.measuresText ? (
                         <p className="text-sm text-muted-foreground">
                           {[l.measuresText ?? (l.widthMm && l.heightMm ? `${l.widthMm} × ${l.heightMm} mm` : ""), l.color ? `Color: ${l.color}` : ""].filter(Boolean).join(" · ")}

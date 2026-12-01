@@ -1,5 +1,7 @@
 import { Image, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Fragment } from "react";
 import { fillGdprText } from "../defaults";
+import { parseRichText } from "../richText";
 import { formatEuros } from "../money";
 import type { ClientSnapshot, CompanySettings, Totals } from "../types";
 
@@ -150,13 +152,25 @@ export function GdprText({ company }: { company: CompanySettings }) {
   );
 }
 
-/** Descripción de una línea: la primera línea en negrita y el resto normal, respetando los saltos. */
+/**
+ * Descripción de una línea: la primera línea en negrita y el resto normal, respetando los saltos.
+ * Las partes marcadas en negrita en el editor salen en negrita.
+ */
 export function LineDescription({ text }: { text: string }) {
-  const [first, ...rest] = (text || "").split("\n");
+  const [first, ...rest] = parseRichText(text);
   return (
     <>
-      <Text style={s.bold}>{first}</Text>
-      {rest.length ? <Text>{rest.join("\n")}</Text> : null}
+      <Text style={s.bold}>{first.map((seg) => seg.text).join("")}</Text>
+      {rest.length ? (
+        <Text>
+          {rest.map((segs, i) => (
+            <Fragment key={i}>
+              {i > 0 ? "\n" : null}
+              {segs.map((seg, j) => (seg.bold ? <Text key={j} style={s.bold}>{seg.text}</Text> : seg.text))}
+            </Fragment>
+          ))}
+        </Text>
+      ) : null}
     </>
   );
 }

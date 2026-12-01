@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseRichText, plainText, serializeRichText } from "./richText";
 import { applyDiscount, computeTotals, formatEuros, parseEurosToCents, parsePercent } from "./money";
 import { addDaysIso, formatDate, formatDocNumber, isValidNumberFormat, rangePreset } from "./dates";
 import { paidCentsOf, paymentsOf, pendingCentsOf, withPayment, withoutPayment } from "./payments";
@@ -324,5 +325,23 @@ describe("fijo inclinado", () => {
   it("texto de medidas", () => {
     expect(measuresLabel(sloped("arriba"), 1200, 1000)).toBe("Base 1200 · Izq. 1000 · Dcha. 800 · Inclinado 1217 mm");
     expect(measuresLabel(drawing("ventana", ["izq"]), 1300, 2500)).toBe("1300 × 2500 mm");
+  });
+});
+
+describe("richText", () => {
+  it("lee las negritas marcadas con ** y las vuelve a escribir igual", () => {
+    const t = "Ventana corredera\nPerfil **RPT** y vidrio **4/16/4**\nSin negrita";
+    expect(parseRichText(t)[1]).toEqual([
+      { text: "Perfil ", bold: false },
+      { text: "RPT", bold: true },
+      { text: " y vidrio ", bold: false },
+      { text: "4/16/4", bold: true },
+    ]);
+    expect(serializeRichText(parseRichText(t))).toBe(t);
+    expect(plainText(t)).toBe("Ventana corredera\nPerfil RPT y vidrio 4/16/4\nSin negrita");
+  });
+  it("los textos antiguos sin negritas no cambian y une trozos contiguos", () => {
+    expect(serializeRichText(parseRichText("a\n\nb"))).toBe("a\n\nb");
+    expect(serializeRichText([[{ text: "un", bold: true }, { text: "ido", bold: true }, { text: "", bold: false }]])).toBe("**unido**");
   });
 });

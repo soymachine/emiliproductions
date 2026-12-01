@@ -9,7 +9,9 @@ import type { QuoteLine } from "@/lib/types";
 import { DrawingEditor } from "./DrawingEditor";
 import { MeasureFields } from "./MeasureFields";
 import { measuresLabel } from "@/lib/drawings/shapes";
-import { Button, Card, Field, Input, Modal, Textarea } from "./ui";
+import { plainText } from "@/lib/richText";
+import { BoldTextEditor } from "./BoldTextEditor";
+import { Button, Card, Field, Input, Modal } from "./ui";
 
 const btn =
   "inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-30 [&_svg]:size-4";
@@ -61,15 +63,10 @@ export function QuoteLineCard({
         <div className="flex flex-1 flex-col gap-3">
           <div className="flex items-start gap-2">
             <span className="mt-8 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">{index + 1}</span>
-            <Field label="Descripción" className="flex-1">
-              <Textarea
-                value={line.description}
-                onChange={(e) => set({ description: e.target.value })}
-                disabled={readOnly}
-                rows={Math.min(14, Math.max(7, line.description.split("\n").length))}
-                className="leading-snug"
-              />
-            </Field>
+            <div className="flex flex-1 flex-col gap-1.5">
+              <span className="text-sm font-medium text-slate-700">Descripción</span>
+              <BoldTextEditor value={line.description} onChange={(description) => set({ description })} disabled={readOnly} />
+            </div>
           </div>
           <div className={`grid grid-cols-2 gap-3 ${line.drawing.kind === "inclinado" ? "sm:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4"}`}>
             <MeasureFields drawing={line.drawing} widthMm={line.widthMm} heightMm={line.heightMm} onChange={(patch) => set(patch)} disabled={readOnly} />
@@ -151,7 +148,7 @@ export function QuoteLineCard({
         </div>
       ) : null}
       {zoom ? (
-        <Modal title={line.description.split("\n")[0] || "Dibujo"} onClose={() => setZoom(false)} wide>
+        <Modal title={plainText(line.description).split("\n")[0] || "Dibujo"} onClose={() => setZoom(false)} wide>
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-center rounded-lg border bg-white p-4">
               <DrawingSvg params={line.drawing} widthMm={line.widthMm} heightMm={line.heightMm} className="h-[60vh] w-full text-slate-900" />
