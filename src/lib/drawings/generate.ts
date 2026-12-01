@@ -160,6 +160,7 @@ function leafSymbol(c: Cell, isDoor: boolean, color?: string): Primitive[] {
 export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: number): Drawing | null {
   if (p.kind === "ninguno") return null;
   if (p.kind === "inclinado") return generateSloped(p, widthMm, heightMm);
+  if (p.kind === "perfil-u") return generateProfileU(p, widthMm);
   const wMm = Math.max(widthMm || 0, 100);
   const hMm = Math.max(heightMm || 0, 100);
   const s = Math.min(BOX / wMm, BOX / hMm);
@@ -302,4 +303,79 @@ function generateSloped(p: DrawingParams, widthMm: number, heightMm: number): Dr
   items.push({ t: "text", x: mx, y: my + off, text: `${slopedLengthMm(widthMm, left, right)}`, size: 15, anchor: "middle" });
 
   return { width: ox + W + 14 + 54, height: oy + H + 46, items };
+}
+
+/** Mezcla un color hex con blanco (amount > 0) o con negro (amount < 0). */
+function shade(hex: string, amount: number): string {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const target = amount > 0 ? 255 : 0;
+  const k = Math.abs(amount);
+  const ch = (v: number) => Math.round(v + (target - v) * k);
+  const [r, g, b] = [ch((n >> 16) & 255), ch((n >> 8) & 255), ch(n & 255)];
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
+/**
+ * Perfil en U para fijación de vidrios, en perspectiva: la sección en U delante (abajo a la izquierda)
+ * y el perfil alejándose en diagonal hacia arriba a la derecha. No va a escala: solo se acota el largo.
+ */
+function generateProfileU(p: DrawingParams, lengthMm: number): Drawing {
+  const A = 36; // ancho exterior de la U
+  const B = 32; // alto exterior
+  const T = 5; // grueso de las alas
+  const TF = 5; // grueso del fondo
+  const E = { x: 205, y: -112 }; // dirección del largo (diagonal)
+
+  const base = frameColor(p.frameColor)?.fill ?? "#dfe3e7";
+  const light = shade(base, 0.4);
+  const dark = shade(base, -0.35);
+  const mid = shade(base, -0.15);
+  const SECTION = "#d9dde1"; // corte del aluminio
+
+  // Origen: esquina superior izquierda de la sección delantera.
+  const ox = PAD + 2;
+  const oy = PAD + 4 - E.y;
+  const pt = (x: number, y: number): Pt => ({ x: ox + x, y: oy + y });
+  const far = (q: Pt): Pt => ({ x: q.x + E.x, y: q.y + E.y });
+  /** Cara formada al extruir el segmento a-b a lo largo del perfil. */
+  const face = (a: Pt, b: Pt, fill: string): Primitive => ({ t: "path", d: pathFrom([a, b, far(b), far(a)]), sw: STROKE, fill });
+
+  const items: Primitive[] = [
+    // De atrás hacia delante, para que lo de delante tape lo de detrás.
+    face(pt(T, B - TF), pt(A - T, B - TF), mid), // fondo de la U por dentro
+    face(pt(T, 0), pt(T, B - TF), dark), // cara interior del ala izquierda
+    face(pt(0, 0), pt(T, 0), light), // canto del ala izquierda
+    face(pt(A - T, 0), pt(A, 0), light), // canto del ala derecha
+    face(pt(A, 0), pt(A, B), base), // cara exterior derecha
+    {
+      t: "path",
+      d: pathFrom([pt(0, 0), pt(T, 0), pt(T, B - TF), pt(A - T, B - TF), pt(A - T, 0), pt(A, 0), pt(A, B), pt(0, B)]),
+      sw: STROKE,
+      fill: SECTION,
+    },
+  ];
+
+  // Cota del largo, paralela a la arista inferior derecha y desplazada hacia fuera.
+  const len = Math.hypot(E.x, E.y);
+  const n = { x: -E.y / len, y: E.x / len }; // perpendicular hacia abajo a la derecha
+  const a0 = pt(A, B);
+  const a1 = far(a0);
+  const off = 16;
+  const d0 = { x: a0.x + n.x * off, y: a0.y + n.y * off };
+  const d1 = { x: a1.x + n.x * off, y: a1.y + n.y * off };
+  const tick = (q: Pt): Primitive => ({ t: "line", x1: q.x - n.x * 5, y1: q.y - n.y * 5, x2: q.x + n.x * 5, y2: q.y + n.y * 5, sw: STROKE_SYMBOL });
+  items.push(
+    { t: "line", x1: a0.x + n.x * 3, y1: a0.y + n.y * 3, x2: d0.x + n.x * 4, y2: d0.y + n.y * 4, sw: 0.4 },
+    { t: "line", x1: a1.x + n.x * 3, y1: a1.y + n.y * 3, x2: d1.x + n.x * 4, y2: d1.y + n.y * 4, sw: 0.4 },
+    { t: "line", x1: d0.x, y1: d0.y, x2: d1.x, y2: d1.y, sw: STROKE_SYMBOL },
+    tick(d0),
+    tick(d1),
+  );
+  if (lengthMm > 0) {
+    const mx = (d0.x + d1.x) / 2 + n.x * 16;
+    const my = (d0.y + d1.y) / 2 + n.y * 16 + DIM_TEXT * 0.35;
+    items.push({ t: "text", x: mx, y: my, text: fmt(lengthMm), size: DIM_TEXT, anchor: "start" });
+  }
+
+  return { width: ox + A + E.x + 40, height: oy + B + off + 40, items };
 }

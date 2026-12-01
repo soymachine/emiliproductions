@@ -3,6 +3,8 @@ import type { DrawingParams } from "./drawings/types";
 export type VatRate = 21 | 10;
 
 export interface CompanySettings {
+  /** Artículos del catálogo añadidos en versiones posteriores que ya se han creado (ver LATER_SEEDS). */
+  addedSeeds?: string[];
   name: string;
   nif: string;
   address: string;

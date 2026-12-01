@@ -15,7 +15,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { getDb } from "./firebase";
-import { DEFAULT_SETTINGS, SEED_ARTICLE_TYPES } from "./defaults";
+import { DEFAULT_SETTINGS, LATER_SEEDS, SEED_ARTICLE_TYPES } from "./defaults";
 import { formatDocNumber, yearOf } from "./dates";
 import { computeTotals } from "./money";
 import type {
@@ -61,12 +61,24 @@ export async function saveSettings(s: CompanySettings): Promise<void> {
 export async function ensureInitialData(): Promise<void> {
   const settingsRef = doc(getDb(), "settings", "company");
   const snap = await getDoc(settingsRef);
-  if (snap.exists()) return;
+  if (snap.exists()) return addLaterSeeds((snap.data() as Partial<CompanySettings>).addedSeeds ?? []);
   const batch = writeBatch(getDb());
-  batch.set(settingsRef, DEFAULT_SETTINGS);
+  batch.set(settingsRef, { ...DEFAULT_SETTINGS, addedSeeds: LATER_SEEDS.map((s) => s.key) });
   SEED_ARTICLE_TYPES.forEach((a, i) => {
     batch.set(doc(col("articleTypes")), { ...a, active: true, order: i });
   });
+  await batch.commit();
+}
+
+/** Crea en el catálogo los artículos nuevos (LATER_SEEDS) que esta instalación todavía no tiene, al final de la lista. */
+async function addLaterSeeds(done: string[]): Promise<void> {
+  const pending = LATER_SEEDS.filter((s) => !done.includes(s.key));
+  if (!pending.length) return;
+  const existing = await listArticleTypes();
+  let order = existing.reduce((m, a) => Math.max(m, a.order ?? 0), -1);
+  const batch = writeBatch(getDb());
+  for (const s of pending) batch.set(doc(col("articleTypes")), { ...s.article, active: true, order: ++order });
+  batch.update(doc(getDb(), "settings", "company"), { addedSeeds: [...done, ...pending.map((s) => s.key)] });
   await batch.commit();
 }
 

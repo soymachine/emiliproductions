@@ -19,7 +19,7 @@ function Num({ value, onChange, disabled }: { value: number; onChange: (n: numbe
 
 /**
  * Medidas de un artículo: ancho y alto, o en el fijo inclinado base, lado izquierdo y lado derecho
- * (el alto se guarda como el mayor de los dos lados).
+ * (el alto se guarda como el mayor de los dos lados). El perfil U solo tiene largo (se guarda como ancho).
  */
 export function MeasureFields({
   drawing,
@@ -34,6 +34,13 @@ export function MeasureFields({
   onChange: (patch: { widthMm?: number; heightMm?: number; drawing?: DrawingParams }) => void;
   disabled?: boolean;
 }) {
+  if (drawing.kind === "perfil-u") {
+    return (
+      <Field label="Largo (mm)">
+        <Num value={widthMm} onChange={(n) => onChange({ widthMm: n })} disabled={disabled} />
+      </Field>
+    );
+  }
   if (drawing.kind !== "inclinado") {
     return (
       <>

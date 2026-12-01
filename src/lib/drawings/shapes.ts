@@ -48,12 +48,13 @@ export function pathFrom(points: Pt[]): string {
   return points.map((p, i) => `${i ? "L" : "M"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ") + " Z";
 }
 
-/** Texto de medidas de una línea: «1300 × 2500 mm» o, en el fijo inclinado, base, lados e inclinado. */
+/** Texto de medidas de una línea: «1300 × 2500 mm»; en el fijo inclinado, base, lados e inclinado; en el perfil U, el largo. */
 export function measuresLabel(p: DrawingParams | undefined, widthMm: number, heightMm: number): string {
   if (p?.kind === "inclinado") {
     const { left, right } = slopedSides(p, heightMm);
     if (!widthMm || !left || !right) return "";
     return `Base ${widthMm} · Izq. ${left} · Dcha. ${right} · Inclinado ${slopedLengthMm(widthMm, left, right)} mm`;
   }
+  if (p?.kind === "perfil-u") return widthMm > 0 ? `Largo ${widthMm} mm` : "";
   return widthMm > 0 && heightMm > 0 ? `${widthMm} × ${heightMm} mm` : "";
 }

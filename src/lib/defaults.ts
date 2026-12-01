@@ -37,6 +37,21 @@ export function drawing(
 
 type Seed = Omit<ArticleType, "id" | "order" | "active">;
 
+const PROFILE_U: Seed = {
+  name: "Perfil «U» para fijación de vidrios",
+  category: "otro",
+  drawing: drawing("perfil-u", []),
+  defaultWidthMm: 3000,
+  defaultHeightMm: 0,
+  defaultPriceCents: 0,
+};
+
+/**
+ * Artículos añadidos al catálogo después de la primera carga. En las instalaciones que ya existían se
+ * crean una sola vez al entrar (si luego se borran, no vuelven a aparecer).
+ */
+export const LATER_SEEDS: { key: string; article: Seed }[] = [{ key: "perfil-u", article: PROFILE_U }];
+
 /** Catálogo inicial que se carga la primera vez. Emili puede editarlo y añadir más. */
 export const SEED_ARTICLE_TYPES: Seed[] = [
   { name: "Ventana practicable 1 hoja", category: "ventana", drawing: drawing("ventana", ["izq"]), defaultWidthMm: 700, defaultHeightMm: 1000, defaultPriceCents: 0 },
@@ -65,6 +80,7 @@ export const SEED_ARTICLE_TYPES: Seed[] = [
     defaultHeightMm: 1000,
     defaultPriceCents: 0,
   },
+  PROFILE_U,
   { name: "Persiana / cajón", category: "otro", drawing: drawing("ninguno", []), defaultWidthMm: 1200, defaultHeightMm: 1200, defaultPriceCents: 0 },
   { name: "Mosquitera", category: "otro", drawing: drawing("ninguno", []), defaultWidthMm: 1200, defaultHeightMm: 1200, defaultPriceCents: 0 },
   { name: "Instalación / mano de obra", category: "otro", drawing: drawing("ninguno", []), defaultWidthMm: 0, defaultHeightMm: 0, defaultPriceCents: 0 },

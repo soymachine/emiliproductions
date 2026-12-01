@@ -345,3 +345,14 @@ describe("richText", () => {
     expect(serializeRichText([[{ text: "un", bold: true }, { text: "ido", bold: true }, { text: "", bold: false }]])).toBe("**unido**");
   });
 });
+
+describe("perfil U", () => {
+  it("se dibuja y solo se acota el largo", () => {
+    const p = drawing("perfil-u", []);
+    const d = generateDrawing(p, 3000, 0);
+    expect(d).not.toBeNull();
+    expect(d!.items.some((i) => i.t === "text" && i.text === "3000")).toBe(true);
+    expect(measuresLabel(p, 3000, 0)).toBe("Largo 3000 mm");
+    expect(SEED_ARTICLE_TYPES.some((a) => a.drawing.kind === "perfil-u")).toBe(true);
+  });
+});

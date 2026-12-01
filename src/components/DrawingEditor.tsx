@@ -43,7 +43,7 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
           value={value.kind}
           onValueChange={(v) => {
             const kind = v as DrawingKind;
-            set({ kind, leaves: kind !== "ninguno" && value.leaves.length === 0 ? ["izq"] : value.leaves });
+            set({ kind, leaves: (kind === "ventana" || kind === "puerta") && value.leaves.length === 0 ? ["izq"] : value.leaves });
           }}
           options={(Object.keys(KIND_LABELS) as DrawingKind[]).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
         />
@@ -51,7 +51,7 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
 
       {value.kind !== "ninguno" ? (
         <>
-          <Field label="Color del marco">
+          <Field label={value.kind === "perfil-u" ? "Color del perfil" : "Color del marco"}>
             <Select
               value={value.frameColor ?? NO_COLOR}
               onValueChange={(v) => set({ frameColor: v === NO_COLOR ? undefined : v })}
@@ -81,7 +81,7 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
               />
             </Field>
           ) : null}
-          {value.kind !== "inclinado" ? (
+          {value.kind === "ventana" || value.kind === "puerta" ? (
           <>
           <div>
             <span className="text-sm font-medium text-slate-700">Nº de hojas</span>

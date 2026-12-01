@@ -16,8 +16,11 @@ export type LeafType =
   | "corredera-dcha"
   | "fijo";
 
-/** «inclinado»: fijo con forma de trapecio (p. ej. para escaleras), con un lado superior o inferior inclinado. */
-export type DrawingKind = "ventana" | "puerta" | "inclinado" | "ninguno";
+/**
+ * «inclinado»: fijo con forma de trapecio (p. ej. para escaleras), con un lado superior o inferior inclinado.
+ * «perfil-u»: perfil en U para fijación de vidrios, en perspectiva; solo se acota el largo (el ancho de la línea).
+ */
+export type DrawingKind = "ventana" | "puerta" | "inclinado" | "perfil-u" | "ninguno";
 
 export interface DrawingParams {
   kind: DrawingKind;
@@ -66,5 +69,6 @@ export const KIND_LABELS: Record<DrawingKind, string> = {
   ventana: "Ventana",
   puerta: "Puerta",
   inclinado: "Fijo inclinado",
+  "perfil-u": "Perfil U (fijación de vidrio)",
   ninguno: "Sin dibujo",
 };
