@@ -10,6 +10,7 @@ import { isValidNumberFormat, todayIso } from "@/lib/dates";
 import { fillQuoteNotes } from "@/lib/defaults";
 import { useAsync } from "@/lib/useAsync";
 import type { CompanySettings, VatRate } from "@/lib/types";
+import { APP_VERSION } from "@/lib/version";
 
 /** Reduce el logo para guardarlo dentro de Firestore (máx. ~200 KB, sin Cloud Storage). */
 async function resizeImage(file: File, maxSize = 500): Promise<string> {
@@ -224,6 +225,7 @@ function SettingsForm({ initial }: { initial: CompanySettings }) {
             Descargar copia de seguridad
           </Button>
         </Card>
+        {APP_VERSION ? <p className="text-center text-sm text-muted-foreground">Versión {APP_VERSION}</p> : null}
       </div>
     </>
   );

@@ -10,6 +10,7 @@ import { BrandMark } from "./Brand";
 import { useCompany } from "./CompanyContext";
 import { useIsViewer, useUser } from "./AuthGate";
 import { VIEWER_SECTIONS } from "@/lib/access";
+import { APP_VERSION } from "@/lib/version";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="border-t border-white/10 px-3 py-3">
           <p className="truncate px-3 pb-2 text-xs text-slate-400">{user?.email}</p>
+          {APP_VERSION ? <p className="px-3 pb-2 text-xs text-slate-500">Versión {APP_VERSION}</p> : null}
           <button
             onClick={() => logout()}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-300 hover:bg-white/5 hover:text-white"
