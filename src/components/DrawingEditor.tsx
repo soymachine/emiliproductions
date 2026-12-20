@@ -143,7 +143,7 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
               />
             </Field>
             {value.shutter ? (
-              <Field label="Alto del cajón (mm)" hint="Va incluido en el alto total.">
+              <Field label="Alto del cajón (mm)" hint="Se suma al alto de la ventana/puerta.">
                 <NumberInput value={value.shutterBoxMm ?? DEFAULT_SHUTTER_BOX_MM} onChange={(n) => set({ shutterBoxMm: n })} />
               </Field>
             ) : null}
@@ -153,6 +153,8 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
             <ChevronRight className={`size-4 transition-transform ${showFixed ? "rotate-90" : ""}`} /> Fijos superior / inferior / laterales
           </button>
           {showFixed ? (
+            <>
+            <p className="text-xs text-muted-foreground">El ancho y el alto de la línea son los de la ventana/puerta; los fijos se suman.</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Field label="Fijo superior (alto mm)">
                 <NumberInput value={value.topFixedMm} onChange={(n) => set({ topFixedMm: n })} />
@@ -167,6 +169,7 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
                 <NumberInput value={value.sideRightMm} onChange={(n) => set({ sideRightMm: n })} />
               </Field>
             </div>
+            </>
           ) : null}
           </>
           ) : null}

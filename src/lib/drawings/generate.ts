@@ -185,15 +185,21 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   if (p.kind === "ninguno") return null;
   if (p.kind === "inclinado") return generateSloped(p, widthMm, heightMm);
   if (p.kind === "perfil-u") return generateProfileU(p, widthMm);
+  // El ancho y el alto de la línea son los de la ventana/puerta. Los fijos y el cajón de la persiana se suman.
   const wMm = Math.max(widthMm || 0, 100);
-  const totalMm = Math.max(heightMm || 0, 100);
-  // Persiana: el cajón va encima y forma parte del alto total; la ventana/puerta ocupa el resto.
+  const hMm = Math.max(heightMm || 0, 100);
+  const pos = (v: number | undefined) => Math.max(0, v || 0);
+  const leftMm = pos(p.sideLeftMm);
+  const rightMm = pos(p.sideRightMm);
+  const topMm = pos(p.topFixedMm);
+  const botMm = pos(p.bottomFixedMm);
   const shutter = p.shutter;
-  const boxMm = shutter ? Math.min(p.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM, totalMm * 0.5) : 0;
-  const hMm = Math.max(totalMm - boxMm, 50);
-  const s = Math.min(BOX / wMm, BOX / (hMm + boxMm));
-  const W = wMm * s;
-  const H = hMm * s;
+  const boxMm = shutter ? p.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM : 0;
+  const frameWMm = leftMm + wMm + rightMm;
+  const frameHMm = topMm + hMm + botMm;
+  const s = Math.min(BOX / frameWMm, BOX / (frameHMm + boxMm));
+  const W = frameWMm * s;
+  const H = frameHMm * s;
   const boxH = boxMm * s;
   const isDoor = p.kind === "puerta";
   // Conjunto con persiana: recuadro que lo engloba todo. El icono del accionamiento va fuera, a la derecha.
@@ -230,11 +236,10 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   }
 
   // Reparto del hueco interior en zonas (proporcional a los mm).
-  const clamp = (v: number, max: number) => Math.max(0, Math.min(v || 0, max));
-  const topH = clamp(p.topFixedMm, hMm * 0.8) * s;
-  const botH = clamp(p.bottomFixedMm, hMm * 0.8) * s;
-  const leftW = clamp(p.sideLeftMm, wMm * 0.8) * s;
-  const rightW = clamp(p.sideRightMm, wMm * 0.8) * s;
+  const topH = topMm * s;
+  const botH = botMm * s;
+  const leftW = leftMm * s;
+  const rightW = rightMm * s;
 
   const cells: Cell[] = [];
   const midY = iy + topH;
@@ -257,10 +262,6 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   }
 
   // Cotas en mm. Si hay fijos, primero una cadena con cada sección y, más afuera, la total.
-  const leftMm = clamp(p.sideLeftMm, wMm * 0.8);
-  const rightMm = clamp(p.sideRightMm, wMm * 0.8);
-  const topMm = clamp(p.topFixedMm, hMm * 0.8);
-  const botMm = clamp(p.bottomFixedMm, hMm * 0.8);
   const hasH = leftMm > 0 || rightMm > 0;
   const hasV = topMm > 0 || botMm > 0 || boxMm > 0;
 
@@ -268,10 +269,10 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   const dy2 = hasH ? dy1 + 40 : dy1;
   if (hasH) {
     const xs = [ox, ...(leftMm > 0 ? [midX] : []), ...(rightMm > 0 ? [midX + midW] : []), ox + W];
-    const mm = [...(leftMm > 0 ? [leftMm] : []), (widthMm || 0) - leftMm - rightMm, ...(rightMm > 0 ? [rightMm] : [])];
+    const mm = [...(leftMm > 0 ? [leftMm] : []), widthMm || 0, ...(rightMm > 0 ? [rightMm] : [])];
     items.push(...hDim(xs, dy1, mm, PART_TEXT));
   }
-  items.push(...hDim([ox, ox + W], dy2, [widthMm], DIM_TEXT));
+  items.push(...hDim([ox, ox + W], dy2, [(widthMm || 0) + leftMm + rightMm], DIM_TEXT));
 
   const dx1 = Math.max(ox + W, ex + encW + ICON_SPACE) + 14;
   const dx2 = hasV ? dx1 + 54 : dx1;
@@ -282,12 +283,12 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
     const mm = [
       ...(shutter ? [boxMm] : []),
       ...(topMm > 0 ? [topMm] : []),
-      (heightMm || 0) - boxMm - topMm - botMm,
+      heightMm || 0,
       ...(botMm > 0 ? [botMm] : []),
     ];
     items.push(...vDim(ys, dx1, mm, PART_TEXT));
   }
-  items.push(...vDim([top, oy + H], dx2, [heightMm], DIM_TEXT));
+  items.push(...vDim([top, oy + H], dx2, [(heightMm || 0) + boxMm + topMm + botMm], DIM_TEXT));
 
   return { width: dx2 + 48, height: dy2 + 30, items };
 }

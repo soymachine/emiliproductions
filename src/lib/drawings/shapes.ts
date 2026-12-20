@@ -48,7 +48,7 @@ export function pathFrom(points: Pt[]): string {
   return points.map((p, i) => `${i ? "L" : "M"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ") + " Z";
 }
 
-/** Texto de medidas de una línea: «1300 × 2500 mm»; en el fijo inclinado, base, lados e inclinado; en el perfil U, el largo. */
+/** Texto de medidas de una línea: «1300 × 2500 mm» (con fijos o persiana, el conjunto y entre paréntesis la ventana/puerta); en el fijo inclinado, base, lados e inclinado; en el perfil U, el largo. */
 export function measuresLabel(p: DrawingParams | undefined, widthMm: number, heightMm: number): string {
   if (p?.kind === "inclinado") {
     const { left, right } = slopedSides(p, heightMm);
@@ -56,10 +56,16 @@ export function measuresLabel(p: DrawingParams | undefined, widthMm: number, hei
     return `Base ${widthMm} · Izq. ${left} · Dcha. ${right} · Inclinado ${slopedLengthMm(widthMm, left, right)} mm`;
   }
   if (p?.kind === "perfil-u") return widthMm > 0 ? `Largo ${widthMm} mm` : "";
-  const size = widthMm > 0 && heightMm > 0 ? `${widthMm} × ${heightMm} mm` : "";
-  if (p?.shutter && (p.kind === "ventana" || p.kind === "puerta")) {
-    // El alto incluye el cajón de la persiana.
-    return [size, `${SHUTTER_LABELS[p.shutter]} (cajón ${p.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM} mm)`].filter(Boolean).join(" · ");
-  }
-  return size;
+  if (!(widthMm > 0 && heightMm > 0)) return "";
+  if (p?.kind !== "ventana" && p?.kind !== "puerta") return `${widthMm} × ${heightMm} mm`;
+  // El ancho y el alto son los de la ventana/puerta; los fijos y el cajón se suman al conjunto.
+  const box = p.shutter ? p.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM : 0;
+  const pos = (v: number | undefined) => Math.max(0, v || 0);
+  const totalW = widthMm + pos(p.sideLeftMm) + pos(p.sideRightMm);
+  const totalH = heightMm + pos(p.topFixedMm) + pos(p.bottomFixedMm) + box;
+  const size =
+    totalW === widthMm && totalH === heightMm
+      ? `${widthMm} × ${heightMm} mm`
+      : `${totalW} × ${totalH} mm (${p.kind} ${widthMm} × ${heightMm})`;
+  return p.shutter ? `${size} · ${SHUTTER_LABELS[p.shutter]} (cajón ${box} mm)` : size;
 }

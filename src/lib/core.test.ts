@@ -78,12 +78,12 @@ describe("dibujos", () => {
     expect(texts).toContain("1200");
   });
 
-  it("acota cada fijo y el hueco central además del total", () => {
+  it("acota cada fijo y la ventana/puerta, y suma los fijos al total", () => {
     const texts = (d: ReturnType<typeof generateDrawing>) => d!.items.filter((i) => i.t === "text").map((i) => (i as { text: string }).text);
-    const lados = texts(generateDrawing(drawing("ventana", ["corredera-dcha", "corredera-izq"], { sideLeftMm: 500, sideRightMm: 500 }), 2500, 1200));
+    const lados = texts(generateDrawing(drawing("ventana", ["corredera-dcha", "corredera-izq"], { sideLeftMm: 500, sideRightMm: 500 }), 1500, 1200));
     expect(lados).toEqual(expect.arrayContaining(["500", "1500", "2500", "1200"]));
     expect(lados.filter((t) => t === "500")).toHaveLength(2);
-    const sup = texts(generateDrawing(drawing("puerta", ["izq"], { topFixedMm: 400 }), 900, 2500));
+    const sup = texts(generateDrawing(drawing("puerta", ["izq"], { topFixedMm: 400 }), 900, 2100));
     expect(sup).toEqual(expect.arrayContaining(["400", "2100", "2500", "900"]));
     const sin = texts(generateDrawing(drawing("ventana", ["izq", "dcha"]), 1200, 1000)).filter((t) => /^\d+$/.test(t));
     expect(sin.sort()).toEqual(["1000", "1200"]);
@@ -373,13 +373,14 @@ describe("facturas modificables", () => {
 });
 
 describe("persianas", () => {
-  it("el cajón va dentro del alto total y se indica en las medidas", () => {
+  it("el cajón se suma al alto de la ventana y se indica en las medidas", () => {
     const p = drawing("ventana", ["izq", "dcha"], { shutter: "motor", shutterBoxMm: 200 });
     const d = generateDrawing(p, 1200, 1400)!;
     const texts = d.items.filter((i) => i.t === "text").map((i) => (i as { text: string }).text);
-    expect(texts).toEqual(expect.arrayContaining(["200", "1200", "1400"]));
+    expect(texts).toEqual(expect.arrayContaining(["200", "1200", "1400", "1600"]));
     expect(d.items.some((i) => i.t === "circle")).toBe(true);
-    expect(measuresLabel(p, 1200, 1400)).toBe("1200 × 1400 mm · Persiana motorizada (cajón 200 mm)");
+    expect(measuresLabel(p, 1200, 1400)).toBe("1200 × 1600 mm (ventana 1200 × 1400) · Persiana motorizada (cajón 200 mm)");
     expect(measuresLabel(drawing("ventana", ["izq"]), 1200, 1400)).toBe("1200 × 1400 mm");
+    expect(measuresLabel(drawing("puerta", ["izq"], { topFixedMm: 400, sideRightMm: 300 }), 900, 2100)).toBe("1200 × 2500 mm (puerta 900 × 2100)");
   });
 });

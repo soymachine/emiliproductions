@@ -25,7 +25,7 @@ export type DrawingKind = "ventana" | "puerta" | "inclinado" | "perfil-u" | "nin
 export interface DrawingParams {
   kind: DrawingKind;
   leaves: LeafType[];
-  /** Altura en mm del fijo superior (0 = sin fijo). */
+  /** Altura en mm del fijo superior (0 = sin fijo). Los fijos se suman al ancho/alto de la ventana/puerta. */
   topFixedMm: number;
   /** Altura en mm del fijo inferior (0 = sin fijo). */
   bottomFixedMm: number;
@@ -42,7 +42,7 @@ export interface DrawingParams {
   slope?: "arriba" | "abajo";
   /**
    * Persiana (solo ventanas y puertas): manual (cinta) o motorizada. Sin valor: sin persiana.
-   * Con persiana, el dibujo engloba todo el conjunto y añade el cajón arriba; el alto de la línea es el total, cajón incluido.
+   * Con persiana, el dibujo engloba todo el conjunto y añade el cajón arriba; el cajón se suma al alto de la ventana/puerta.
    */
   shutter?: ShutterType;
   /** Alto del cajón de la persiana en mm (por defecto 180). */
