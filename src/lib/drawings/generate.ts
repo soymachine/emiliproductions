@@ -196,14 +196,15 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   const H = hMm * s;
   const boxH = boxMm * s;
   const isDoor = p.kind === "puerta";
-  // Conjunto con persiana: recuadro que lo engloba todo, con hueco a la derecha para el icono del accionamiento.
+  // Conjunto con persiana: recuadro que lo engloba todo. El icono del accionamiento va fuera, a la derecha.
   const ENC = shutter ? 3 : 0;
-  const ICON_W = shutter ? 18 : 0;
+  /** Espacio a la derecha del recuadro para el icono (separado de la caja). */
+  const ICON_SPACE = shutter ? 22 : 0;
   const ex = PAD;
   const ey = PAD;
   const ox = ex + ENC;
   const oy = ey + boxH + ENC;
-  const encW = ENC + W + ICON_W;
+  const encW = ENC + W + ENC;
   const encH = boxH + ENC + H + (isDoor ? 0 : ENC);
   const items: Primitive[] = [];
 
@@ -212,7 +213,7 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
     items.push({ t: "rect", x: ex, y: ey, w: encW, h: encH, sw: STROKE_FRAME, fill: "#ffffff" });
     // Cajón: una fila arriba a todo lo ancho.
     items.push({ t: "rect", x: ex, y: ey, w: encW, h: boxH, sw: STROKE_FRAME, fill: color ?? "#ffffff" });
-    items.push(...shutterIcon(shutter, ox + W + ICON_W / 2 + ENC / 2, oy + H / 2));
+    items.push(...shutterIcon(shutter, ex + encW + ICON_SPACE / 2 + 2, oy + H / 2));
   }
 
   // Marco
@@ -272,7 +273,7 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   }
   items.push(...hDim([ox, ox + W], dy2, [widthMm], DIM_TEXT));
 
-  const dx1 = Math.max(ox + W, ex + encW) + 14;
+  const dx1 = Math.max(ox + W, ex + encW + ICON_SPACE) + 14;
   const dx2 = hasV ? dx1 + 54 : dx1;
   // Con persiana, la cadena empieza por el cajón y la cota total abarca todo el conjunto.
   const top = shutter ? ey : oy;
