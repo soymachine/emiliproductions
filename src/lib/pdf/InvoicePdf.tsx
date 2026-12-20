@@ -6,20 +6,32 @@ import { CompanyHeader, Footer, GdprText, LineDescription, measuresLine, qty, s,
 
 const COL = { desc: 1, qty: 45, price: 80, amount: 85 };
 
-export function InvoicePdf({ invoice, company }: { invoice: Invoice; company: CompanySettings }) {
+/**
+ * PDF de una factura o, con `proforma`, de una factura pro forma: mismo diseño, pero el titular dice
+ * «FACTURA PRO FORMA» y se avisa de que no es una factura.
+ */
+export function InvoicePdf({ invoice, company, proforma = false }: { invoice: Invoice; company: CompanySettings; proforma?: boolean }) {
+  const docName = proforma ? "Factura pro forma" : "Factura";
   return (
-    <Document title={`Factura ${invoice.number}`} author={company.name}>
+    <Document title={`${docName} ${invoice.number}`} author={company.name}>
       <Page size="A4" style={s.page}>
         <CompanyHeader
           company={company}
           client={invoice.client}
-          title="FACTURA"
+          title={proforma ? "FACTURA PRO FORMA" : "FACTURA"}
           meta={[
             { label: "Nº", value: invoice.number },
             { label: "Fecha", value: formatDate(invoice.date) },
-            { label: "Presupuesto", value: invoice.quoteNumber },
+            ...(invoice.quoteNumber ? [{ label: "Presupuesto", value: invoice.quoteNumber }] : []),
+            ...(invoice.proformaNumber ? [{ label: "Pro forma", value: invoice.proformaNumber }] : []),
           ]}
         />
+
+        {proforma ? (
+          <Text style={{ marginBottom: 12, paddingVertical: 5, paddingHorizontal: 8, border: "1pt solid #f59e0b", backgroundColor: "#fffbeb", color: "#92400e", fontFamily: "Helvetica-Bold", fontSize: 9, textAlign: "center" }}>
+            FACTURA PRO FORMA · Documento sin validez fiscal: no es una factura
+          </Text>
+        ) : null}
 
         <View style={s.thead}>
           <Text style={{ flex: COL.desc }}>Descripción</Text>
@@ -63,7 +75,7 @@ export function InvoicePdf({ invoice, company }: { invoice: Invoice; company: Co
 
         <GdprText company={company} />
 
-        <Footer text={`${company.name} · NIF ${company.nif} · Factura ${invoice.number}`} />
+        <Footer text={`${company.name} · NIF ${company.nif} · ${docName} ${invoice.number}`} />
       </Page>
     </Document>
   );

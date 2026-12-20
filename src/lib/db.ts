@@ -11,6 +11,7 @@ import {
   runTransaction,
   setDoc,
   updateDoc,
+  type Transaction,
   where,
   writeBatch,
 } from "firebase/firestore";
@@ -24,12 +25,15 @@ import type {
   ClientSnapshot,
   CompanySettings,
   Invoice,
+  InvoiceLine,
   Payment,
+  Proforma,
   Quote,
+  QuoteLine,
+  VatRate,
 } from "./types";
-import { withPayment, withoutPayment } from "./payments";
-import { frameColorLabel } from "./drawings/colors";
-import { measuresLabel } from "./drawings/shapes";
+import { patchFor, paymentsOf, withPayment, withoutPayment } from "./payments";
+import { toInvoiceLines } from "./invoiceLines";
 
 const col = (name: string) => collection(getDb(), name);
 
@@ -84,7 +88,10 @@ async function addLaterSeeds(done: string[]): Promise<void> {
 
 // ---------- Numeración ----------
 
-export type CounterKind = "quote" | "invoice";
+export type CounterKind = "quote" | "invoice" | "proforma";
+
+const COUNTER_COLLECTION: Record<CounterKind, string> = { quote: "quotes", invoice: "invoices", proforma: "proformas" };
+const COUNTER_PLURAL: Record<CounterKind, string> = { quote: "presupuestos", invoice: "facturas", proforma: "facturas pro forma" };
 
 const counterRef = (kind: CounterKind, year: number) => doc(getDb(), "counters", `${kind}-${year}`);
 
@@ -100,7 +107,7 @@ export async function getLastNumber(kind: CounterKind, year: number): Promise<nu
  */
 export async function setLastNumber(kind: CounterKind, year: number, last: number): Promise<void> {
   if (!Number.isInteger(last) || last < 0) throw new Error("El número debe ser un entero igual o mayor que 0.");
-  const coll = kind === "invoice" ? "invoices" : "quotes";
+  const coll = COUNTER_COLLECTION[kind];
   const issued = await getDocs(
     query(col(coll), where("date", ">=", `${year}-01-01`), where("date", "<=", `${year}-12-31`)),
   );
@@ -108,7 +115,7 @@ export async function setLastNumber(kind: CounterKind, year: number, last: numbe
     const cur = await getLastNumber(kind, year);
     if (last < cur) {
       throw new Error(
-        `Ya se han creado ${kind === "invoice" ? "facturas" : "presupuestos"} de ${year} en la app hasta el número ${cur}. ` +
+        `Ya se han creado ${COUNTER_PLURAL[kind]} de ${year} en la app hasta el número ${cur}. ` +
           "Solo se puede subir la numeración, no bajarla, para no repetir números.",
       );
     }
@@ -118,7 +125,7 @@ export async function setLastNumber(kind: CounterKind, year: number, last: numbe
 
 async function numberFormats() {
   const s = await getSettings();
-  return { quote: s.quoteNumberFormat, invoice: s.invoiceNumberFormat };
+  return { quote: s.quoteNumberFormat, invoice: s.invoiceNumberFormat, proforma: s.proformaNumberFormat || DEFAULT_SETTINGS.proformaNumberFormat! };
 }
 
 // ---------- Clientes ----------
@@ -256,6 +263,62 @@ export async function deleteQuote(id: string): Promise<void> {
   await deleteDoc(doc(getDb(), "quotes", id));
 }
 
+// ---------- Facturas pro forma ----------
+
+export async function listProformas(): Promise<Proforma[]> {
+  const snap = await getDocs(query(col("proformas"), orderBy("createdAt", "desc")));
+  return snap.docs.map((d) => withId<Proforma>(d));
+}
+
+export async function getProforma(id: string): Promise<Proforma | null> {
+  const snap = await getDoc(doc(getDb(), "proformas", id));
+  return snap.exists() ? withId<Proforma>(snap) : null;
+}
+
+export type ProformaDraft = Omit<Proforma, "id" | "number" | "createdAt" | "updatedAt" | "subtotalCents" | "vatCents" | "totalCents" | "invoiceId"> & {
+  id?: string;
+};
+
+/** Guarda una factura pro forma. Si es nueva, le asigna el siguiente número del año (transacción). */
+export async function saveProforma(draft: ProformaDraft): Promise<string> {
+  const totals = computeTotals(draft.lines, draft.vatRate);
+  const now = Date.now();
+  if (draft.id) {
+    const ref = doc(getDb(), "proformas", draft.id);
+    const current = await getDoc(ref);
+    if (current.exists() && (current.data() as Proforma).invoiceId) {
+      throw new Error("Esta factura pro forma ya se ha convertido en factura y no se puede modificar.");
+    }
+    await updateDoc(ref, { ...stripId(draft), ...totals, updatedAt: now });
+    return draft.id;
+  }
+  const db = getDb();
+  const ref = doc(col("proformas"));
+  const year = yearOf(draft.date);
+  const cRef = counterRef("proforma", year);
+  const formats = await numberFormats();
+  await runTransaction(db, async (tx) => {
+    const c = await tx.get(cRef);
+    const next = ((c.data()?.last as number | undefined) ?? 0) + 1;
+    tx.set(cRef, { last: next });
+    tx.set(ref, {
+      ...stripId(draft),
+      ...totals,
+      number: formatDocNumber(formats.proforma, year, next),
+      invoiceId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  return ref.id;
+}
+
+export async function deleteProforma(id: string): Promise<void> {
+  const p = await getProforma(id);
+  if (p?.invoiceId) throw new Error("No se puede borrar una factura pro forma que ya se ha convertido en factura.");
+  await deleteDoc(doc(getDb(), "proformas", id));
+}
+
 // ---------- Facturas ----------
 
 export async function listInvoices(): Promise<Invoice[]> {
@@ -268,45 +331,53 @@ export async function getInvoice(id: string): Promise<Invoice | null> {
   return snap.exists() ? withId<Invoice>(snap) : null;
 }
 
+/** Datos con los que se crea una factura (venga de donde venga). */
+interface InvoiceSource {
+  clientId: string;
+  client: ClientSnapshot;
+  lines: InvoiceLine[];
+  vatRate: VatRate;
+  quoteId?: string;
+  quoteNumber?: string;
+  proformaId?: string;
+  proformaNumber?: string;
+}
+
 /**
- * Convierte un presupuesto en factura: número correlativo del año, copia de cliente y líneas
- * (sin dibujos), y marca el presupuesto como facturado. Todo en una única transacción.
+ * Crea la factura dentro de una transacción: número correlativo del año y copia de cliente y líneas.
+ * `before` se ejecuta antes de escribir (lecturas y comprobaciones) y devuelve los datos de origen.
  */
-export async function convertQuoteToInvoice(quoteId: string, date: string, annotations = ""): Promise<string> {
+async function createInvoice(
+  date: string,
+  annotations: string,
+  before: (tx: Transaction) => Promise<InvoiceSource>,
+  after?: (tx: Transaction, invoiceId: string) => void,
+): Promise<string> {
   const db = getDb();
-  const quoteRef = doc(db, "quotes", quoteId);
   const invoiceRef = doc(col("invoices"));
   const year = yearOf(date);
   const cRef = counterRef("invoice", year);
   const formats = await numberFormats();
   await runTransaction(db, async (tx) => {
-    const qs = await tx.get(quoteRef);
-    if (!qs.exists()) throw new Error("Presupuesto no encontrado.");
-    const q = qs.data() as Quote;
-    if (q.invoiceId) throw new Error("Este presupuesto ya tiene factura.");
+    const src = await before(tx);
+    if (!src.lines.length) throw new Error("La factura tiene que tener al menos una línea.");
+    if (!src.clientId) throw new Error("Elige un cliente.");
     const c = await tx.get(cRef);
     const next = ((c.data()?.last as number | undefined) ?? 0) + 1;
     const invoice: Omit<Invoice, "id"> = {
       number: formatDocNumber(formats.invoice, year, next),
       date,
-      quoteId,
-      quoteNumber: q.number,
-      clientId: q.clientId,
-      client: q.client,
-      lines: q.lines.map((l) => ({
-        description: l.description,
-        widthMm: l.widthMm,
-        heightMm: l.heightMm,
-        quantity: l.quantity,
-        unitPriceCents: l.unitPriceCents,
-        color: l.drawing.kind !== "ninguno" ? frameColorLabel(l.drawing.frameColor) : "",
-        measuresText: measuresLabel(l.drawing, l.widthMm, l.heightMm),
-      })),
-      vatRate: q.vatRate,
+      quoteId: src.quoteId ?? "",
+      quoteNumber: src.quoteNumber ?? "",
+      ...(src.proformaId ? { proformaId: src.proformaId, proformaNumber: src.proformaNumber ?? "" } : {}),
+      clientId: src.clientId,
+      client: src.client,
+      lines: src.lines,
+      vatRate: src.vatRate,
       // Las observaciones del presupuesto no pasan a la factura; la factura tiene sus propias anotaciones.
       notes: "",
       annotations: annotations.trim(),
-      ...computeTotals(q.lines, q.vatRate),
+      ...computeTotals(src.lines, src.vatRate),
       status: "pendiente",
       paidAt: null,
       payments: [],
@@ -315,9 +386,85 @@ export async function convertQuoteToInvoice(quoteId: string, date: string, annot
     };
     tx.set(cRef, { last: next });
     tx.set(invoiceRef, invoice);
-    tx.update(quoteRef, { status: "facturado", invoiceId: invoiceRef.id, updatedAt: Date.now() });
+    after?.(tx, invoiceRef.id);
   });
   return invoiceRef.id;
+}
+
+/**
+ * Convierte un presupuesto en factura: número correlativo del año, copia de cliente y líneas
+ * (sin dibujos), y marca el presupuesto como facturado. Todo en una única transacción.
+ */
+export async function convertQuoteToInvoice(quoteId: string, date: string, annotations = ""): Promise<string> {
+  const quoteRef = doc(getDb(), "quotes", quoteId);
+  return createInvoice(
+    date,
+    annotations,
+    async (tx) => {
+      const qs = await tx.get(quoteRef);
+      if (!qs.exists()) throw new Error("Presupuesto no encontrado.");
+      const q = qs.data() as Quote;
+      if (q.invoiceId) throw new Error("Este presupuesto ya tiene factura.");
+      return { ...q, lines: toInvoiceLines(q.lines), quoteId, quoteNumber: q.number };
+    },
+    (tx, invoiceId) => tx.update(quoteRef, { status: "facturado", invoiceId, updatedAt: Date.now() }),
+  );
+}
+
+/** Lo que se puede cambiar de una factura (y con lo que se crea una factura directa). */
+export type InvoiceDraft = Pick<Invoice, "date" | "clientId" | "client" | "vatRate" | "lines"> & { annotations: string };
+
+/** Crea una factura directamente, sin presupuesto ni pro forma. */
+export async function createDirectInvoice(d: InvoiceDraft): Promise<string> {
+  return createInvoice(d.date, d.annotations, async () => d);
+}
+
+/**
+ * Modifica una factura ya creada (cliente, líneas, precios, IVA, fecha dentro del mismo año…).
+ * El número no cambia. Los cobros se mantienen y el estado se recalcula con el nuevo total.
+ */
+export async function updateInvoice(id: string, d: InvoiceDraft): Promise<void> {
+  if (!d.lines.length) throw new Error("La factura tiene que tener al menos una línea.");
+  if (!d.clientId) throw new Error("Elige un cliente.");
+  const db = getDb();
+  const ref = doc(db, "invoices", id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error("Factura no encontrada.");
+    const inv = snap.data() as Invoice;
+    if (yearOf(d.date) !== yearOf(inv.date)) {
+      throw new Error(`La fecha tiene que ser del mismo año que la factura (${yearOf(inv.date)}), porque el número de factura depende del año.`);
+    }
+    const totals = computeTotals(d.lines, d.vatRate);
+    tx.update(ref, {
+      date: d.date,
+      clientId: d.clientId,
+      client: d.client,
+      lines: d.lines,
+      vatRate: d.vatRate,
+      annotations: d.annotations.trim(),
+      ...totals,
+      ...patchFor(totals.totalCents, paymentsOf(inv)),
+      updatedAt: Date.now(),
+    });
+  });
+}
+
+/** Convierte una factura pro forma en factura y la deja marcada (ya no se puede modificar). */
+export async function convertProformaToInvoice(proformaId: string, date: string, annotations = ""): Promise<string> {
+  const ref = doc(getDb(), "proformas", proformaId);
+  return createInvoice(
+    date,
+    annotations,
+    async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error("Factura pro forma no encontrada.");
+      const p = snap.data() as Proforma;
+      if (p.invoiceId) throw new Error("Esta factura pro forma ya se ha convertido en factura.");
+      return { ...p, lines: toInvoiceLines(p.lines), proformaId, proformaNumber: p.number };
+    },
+    (tx, invoiceId) => tx.update(ref, { invoiceId, updatedAt: Date.now() }),
+  );
 }
 
 /** Cambia las anotaciones de una factura (no afectan a los importes). */
@@ -349,7 +496,7 @@ export async function removeInvoicePayment(invoiceId: string, paymentId: string)
 // ---------- Copia de seguridad ----------
 
 export async function exportBackup(): Promise<string> {
-  const names = ["settings", "clients", "articleTypes", "quotes", "invoices", "counters"];
+  const names = ["settings", "clients", "articleTypes", "quotes", "proformas", "invoices", "counters"];
   const out: Record<string, unknown[]> = {};
   for (const n of names) {
     const snap = await getDocs(col(n));

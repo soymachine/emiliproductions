@@ -3,18 +3,17 @@
 import { BadgePercent } from "lucide-react";
 import { useState } from "react";
 import { applyDiscount, computeTotals, formatEuros, parsePercent } from "@/lib/money";
-import type { QuoteLine } from "@/lib/types";
 import { Button, Card, CardTitle, Input } from "./ui";
 
-/** Rebaja todos los precios del presupuesto un porcentaje (p. ej. «hazme un 25 % menos»). */
-export function DiscountBox({
+/** Rebaja todos los precios del documento un porcentaje (p. ej. «hazme un 25 % menos»). */
+export function DiscountBox<T extends { quantity: number; unitPriceCents: number }>({
   lines,
   vatRate,
   onApply,
 }: {
-  lines: QuoteLine[];
+  lines: T[];
   vatRate: number;
-  onApply: (lines: QuoteLine[], pct: number) => void;
+  onApply: (lines: T[], pct: number) => void;
 }) {
   const [text, setText] = useState("");
   const pct = parsePercent(text);

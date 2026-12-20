@@ -54,7 +54,7 @@ function SettingsForm({ initial }: { initial: CompanySettings }) {
 
   async function save() {
     setError(null);
-    if (!isValidNumberFormat(s.invoiceNumberFormat) || !isValidNumberFormat(s.quoteNumberFormat)) {
+    if (![s.invoiceNumberFormat, s.quoteNumberFormat, s.proformaNumberFormat ?? ""].every(isValidNumberFormat)) {
       setError(new Error("El formato de numeración tiene que incluir el número, por ejemplo {NNN}."));
       return;
     }
@@ -199,8 +199,8 @@ function SettingsForm({ initial }: { initial: CompanySettings }) {
         </Card>
 
         <NumberingCard
-          formats={{ invoice: s.invoiceNumberFormat, quote: s.quoteNumberFormat }}
-          onFormatChange={(kind, v) => set(kind === "invoice" ? "invoiceNumberFormat" : "quoteNumberFormat", v)}
+          formats={{ invoice: s.invoiceNumberFormat, quote: s.quoteNumberFormat, proforma: s.proformaNumberFormat ?? "" }}
+          onFormatChange={(kind, v) => set(kind === "invoice" ? "invoiceNumberFormat" : kind === "quote" ? "quoteNumberFormat" : "proformaNumberFormat", v)}
         />
 
         <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-4 rounded-xl border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-4">

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileText } from "lucide-react";
+import { FileText, Pencil } from "lucide-react";
 import { Suspense, useState } from "react";
-import { Badge, Button, Card, ErrorBox, Loading, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, ErrorBox, LinkButton, Loading, PageHeader } from "@/components/ui";
 import { PaymentsCard } from "@/components/PaymentsCard";
 import { AnnotationsCard } from "@/components/AnnotationsCard";
 import { useIsViewer } from "@/components/AuthGate";
@@ -71,12 +71,26 @@ function InvoiceView() {
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 self-start sm:justify-self-end">
                 <dt className="text-muted-foreground">Fecha</dt>
                 <dd className="font-medium">{formatDate(inv.date)}</dd>
-                <dt className="text-muted-foreground">Presupuesto</dt>
-                <dd>
-                  <Link className="font-medium text-primary hover:underline" href={`/presupuestos/editar/?id=${inv.quoteId}`}>
-                    {inv.quoteNumber}
-                  </Link>
-                </dd>
+                {inv.quoteId ? (
+                  <>
+                    <dt className="text-muted-foreground">Presupuesto</dt>
+                    <dd>
+                      <Link className="font-medium text-primary hover:underline" href={`/presupuestos/editar/?id=${inv.quoteId}`}>
+                        {inv.quoteNumber}
+                      </Link>
+                    </dd>
+                  </>
+                ) : null}
+                {inv.proformaId ? (
+                  <>
+                    <dt className="text-muted-foreground">Pro forma</dt>
+                    <dd>
+                      <Link className="font-medium text-primary hover:underline" href={`/proformas/editar/?id=${inv.proformaId}`}>
+                        {inv.proformaNumber}
+                      </Link>
+                    </dd>
+                  </>
+                ) : null}
                 {inv.paidAt ? (
                   <>
                     <dt className="text-muted-foreground">Cobrada el</dt>
@@ -137,6 +151,12 @@ function InvoiceView() {
             <FileText />
             {busy ? "Generando…" : "Ver PDF"}
           </Button>
+          {!viewer ? (
+            <LinkButton href={`/facturas/editar/?id=${inv.id}`} variant="secondary">
+              <Pencil />
+              Modificar factura
+            </LinkButton>
+          ) : null}
           <PaymentsCard invoice={inv} onChange={reload} readOnly={viewer} />
           <AnnotationsCard invoice={inv} readOnly={viewer} />
         </aside>

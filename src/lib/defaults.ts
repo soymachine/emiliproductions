@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   invoiceFooter: "Forma de pago: transferencia bancaria a la cuenta indicada.",
   quoteNumberFormat: "P-{AAAA}-{NNN}",
   invoiceNumberFormat: "F-{AAAA}-{NNN}",
+  proformaNumberFormat: "PF-{AAAA}-{NNN}",
 };
 
 export function drawing(

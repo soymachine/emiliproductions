@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, LogOut, Receipt, Settings, SquareStack, Users } from "lucide-react";
+import { FileClock, FileText, Home, LogOut, Receipt, Settings, SquareStack, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { logout } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/", label: "Inicio", icon: Home },
   { href: "/presupuestos/", label: "Presupuestos", icon: FileText },
   { href: "/facturas/", label: "Facturas", icon: Receipt },
+  { href: "/proformas/", label: "Facturas pro forma", short: "Pro forma", icon: FileClock },
   { href: "/clientes/", label: "Clientes", icon: Users },
   { href: "/articulos/", label: "Artículos", icon: SquareStack },
   { href: "/ajustes/", label: "Ajustes", icon: Settings },
@@ -102,15 +103,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 md:pt-10 lg:px-10">{allowed ? children : null}</main>
 
       {/* Barra inferior (móvil) */}
-      <nav className={cn("fixed inset-x-0 bottom-0 z-20 grid border-t", viewer ? "grid-cols-2" : "grid-cols-5", " bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden")}>
+      <nav className={cn("fixed inset-x-0 bottom-0 z-20 grid border-t", viewer ? "grid-cols-3" : "grid-cols-6", " bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden")}>
         {(viewer ? nav : NAV.filter((n) => n.href !== "/ajustes/")).map((n) => (
           <Link
             key={n.href}
             href={n.href}
-            className={cn("flex flex-col items-center gap-0.5 py-2 text-[0.7rem] font-medium", active(n.href) ? "text-primary" : "text-muted-foreground")}
+            className={cn("flex min-w-0 flex-col items-center gap-0.5 px-0 py-2 text-[0.64rem] font-medium tracking-tight", active(n.href) ? "text-primary" : "text-muted-foreground")}
           >
             <n.icon className="size-6" />
-            {n.label}
+            <span className="whitespace-nowrap">{"short" in n ? n.short : n.label}</span>
           </Link>
         ))}
       </nav>

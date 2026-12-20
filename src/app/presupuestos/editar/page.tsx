@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ClientPicker } from "@/components/ClientPicker";
-import { QuoteLineCard } from "@/components/QuoteLineCard";
-import { Copy, Download, FilePlus2, Plus, Receipt, Save, Check, Trash2 } from "lucide-react";
-import { Badge, Button, Card, CardTitle, Empty, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from "@/components/ui";
-import { CATEGORY_LABELS, fillQuoteNotes } from "@/lib/defaults";
+import { LinesEditor, TotalsSummary, VatField } from "@/components/DocEditorParts";
+import { Copy, Download, Receipt, Save, Check, Trash2 } from "lucide-react";
+import { Badge, Button, Card, CardTitle, ErrorBox, Field, Input, Loading, Modal, PageHeader, Textarea } from "@/components/ui";
+import { fillQuoteNotes } from "@/lib/defaults";
 import {
   clientSnapshot,
   convertQuoteToInvoice,
@@ -21,14 +21,13 @@ import {
   type QuoteDraft,
 } from "@/lib/db";
 import { addDaysIso, todayIso } from "@/lib/dates";
-import { DrawingSvg } from "@/lib/drawings/DrawingSvg";
 import { computeTotals, formatEuros } from "@/lib/money";
 import { buildQuotePdf, type BuiltPdf } from "@/lib/pdf/download";
 import { PdfPreview } from "@/components/PdfPreview";
 import { useIsViewer } from "@/components/AuthGate";
 import { DiscountBox } from "@/components/DiscountBox";
 import { useAsync } from "@/lib/useAsync";
-import type { ArticleCategory, ArticleType, Client, CompanySettings, Quote, QuoteLine, VatRate } from "@/lib/types";
+import type { ArticleType, Client, CompanySettings, Quote } from "@/lib/types";
 
 export default function Page() {
   return (
@@ -86,19 +85,6 @@ function QuoteEditorLoader() {
 
 type PdfLayout = "compact" | "large";
 
-function lineFromArticle(a: ArticleType): QuoteLine {
-  return {
-    id: newId(),
-    articleTypeId: a.id,
-    description: a.name,
-    drawing: structuredClone(a.drawing),
-    widthMm: a.defaultWidthMm,
-    heightMm: a.defaultHeightMm,
-    quantity: 1,
-    unitPriceCents: a.defaultPriceCents,
-  };
-}
-
 function QuoteEditor({
   initial,
   clients: initialClients,
@@ -118,7 +104,6 @@ function QuoteEditor({
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [picking, setPicking] = useState(false);
   const [converting, setConverting] = useState(false);
   const [invoiceDate, setInvoiceDate] = useState(todayIso());
   const [annotations, setAnnotations] = useState("");
@@ -136,7 +121,6 @@ function QuoteEditor({
     setQ((prev) => ({ ...prev, ...patch }));
     setDirty(true);
   };
-  const setLines = (fn: (lines: QuoteLine[]) => QuoteLine[]) => update({ lines: fn(q.lines) });
 
   const selectClient = (c: Client) => update({ clientId: c.id, client: clientSnapshot(c) });
 
@@ -235,38 +219,14 @@ function QuoteEditor({
             />
           </Card>
 
-          <div className="mt-2 flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold tracking-tight">Artículos</h2>
-            {q.lines.length ? <span className="text-sm text-muted-foreground">{q.lines.length} {q.lines.length === 1 ? "línea" : "líneas"}</span> : null}
-          </div>
-          {q.lines.length === 0 ? <Empty icon={<FilePlus2 />}>Añade el primer artículo al presupuesto.</Empty> : null}
-          {q.lines.map((line, i) => (
-            <QuoteLineCard
-              key={`${line.id}-${linesVersion}`}
-              line={line}
-              index={i}
-              count={q.lines.length}
-              readOnly={readOnly}
-              onChange={(l) => setLines((ls) => ls.map((x) => (x.id === l.id ? l : x)))}
-              onRemove={() => setLines((ls) => ls.filter((x) => x.id !== line.id))}
-              onDuplicate={() => setLines((ls) => [...ls.slice(0, i + 1), { ...structuredClone(line), id: newId() }, ...ls.slice(i + 1)])}
-              onMove={(dir) =>
-                setLines((ls) => {
-                  const next = [...ls];
-                  const j = i + dir;
-                  [next[i], next[j]] = [next[j], next[i]];
-                  return next;
-                })
-              }
-            />
-          ))}
-          {!readOnly ? (
-            <Button variant="outline" size="lg" className="min-h-16 bg-card/60" onClick={() => setPicking(true)}>
-              <Plus />
-              Añadir artículo
-            </Button>
-          ) : null}
-
+          <LinesEditor
+            lines={q.lines}
+            onChange={(lines) => update({ lines })}
+            articles={articles}
+            readOnly={readOnly}
+            version={linesVersion}
+            emptyText="Añade el primer artículo al presupuesto."
+          />
           <Card>
             <CardTitle
               description="Salen en el PDF de todos los presupuestos. Se cambian en Ajustes."
@@ -296,31 +256,8 @@ function QuoteEditor({
                 <Input type="date" value={q.validUntil} onChange={(e) => update({ validUntil: e.target.value })} disabled={readOnly} />
               </Field>
             </div>
-            <Field label="IVA">
-              <Select
-                value={String(q.vatRate)}
-                onValueChange={(v) => update({ vatRate: Number(v) as VatRate })}
-                disabled={readOnly}
-                options={[
-                  { value: "21", label: "21% (general)" },
-                  { value: "10", label: "10% (reforma de vivienda)" },
-                ]}
-              />
-            </Field>
-            <dl className="tabular mt-2 flex flex-col gap-1.5 rounded-lg bg-muted/60 p-4">
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Base imponible</dt>
-                <dd>{formatEuros(totals.subtotalCents)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">IVA {q.vatRate}%</dt>
-                <dd>{formatEuros(totals.vatCents)}</dd>
-              </div>
-              <div className="mt-1 flex justify-between border-t pt-2 text-2xl font-bold text-primary">
-                <dt>Total</dt>
-                <dd>{formatEuros(totals.totalCents)}</dd>
-              </div>
-            </dl>
+            <VatField value={q.vatRate} onChange={(vatRate) => update({ vatRate })} disabled={readOnly} />
+            <TotalsSummary totals={totals} vatRate={q.vatRate} />
           </Card>
 
           {!readOnly && q.lines.length > 0 ? (
@@ -389,17 +326,6 @@ function QuoteEditor({
         </aside>
       </div>
 
-      {picking ? (
-        <ArticlePicker
-          articles={articles}
-          onClose={() => setPicking(false)}
-          onPick={(a) => {
-            setLines((ls) => [...ls, lineFromArticle(a)]);
-            setPicking(false);
-          }}
-        />
-      ) : null}
-
       {preview ? <PdfPreview pdf={preview} onClose={() => setPreview(null)} /> : null}
 
       {converting ? (
@@ -420,36 +346,5 @@ function QuoteEditor({
         </Modal>
       ) : null}
     </>
-  );
-}
-
-function ArticlePicker({ articles, onPick, onClose }: { articles: ArticleType[]; onPick: (a: ArticleType) => void; onClose: () => void }) {
-  const active = articles.filter((a) => a.active);
-  return (
-    <Modal title="Añadir artículo" onClose={onClose} wide>
-      {(Object.keys(CATEGORY_LABELS) as ArticleCategory[]).map((cat) => {
-        const items = active.filter((a) => a.category === cat);
-        if (!items.length) return null;
-        return (
-          <section key={cat} className="mb-6">
-            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{CATEGORY_LABELS[cat]}</h3>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {items.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => onPick(a)}
-                  className="flex flex-col items-center rounded-lg border bg-card p-3 text-center transition hover:border-primary hover:bg-accent"
-                >
-                  <DrawingSvg params={a.drawing} widthMm={a.defaultWidthMm} heightMm={a.defaultHeightMm} className="mb-2 h-24 w-full text-slate-800" />
-                  <span className="text-sm font-medium leading-tight">{a.name}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })}
-      {active.length === 0 ? <Empty>No hay artículos activos en el catálogo.</Empty> : null}
-    </Modal>
   );
 }

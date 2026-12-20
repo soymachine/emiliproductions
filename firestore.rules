@@ -29,13 +29,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Las facturas emitidas no se pueden borrar ni modificar: solo se registran sus cobros y anotaciones.
+    // Las facturas no se pueden borrar. Se pueden corregir (cliente, líneas, precios…), pero nunca su número.
     match /invoices/{id} {
       allow read: if canRead();
       allow create: if isOwner();
       allow update: if isOwner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paidAt', 'payments', 'paidCents', 'annotations']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['number', 'createdAt']);
       allow delete: if false;
     }
+
+    // Facturas pro forma: se pueden modificar y borrar (la app no deja hacerlo una vez convertidas en factura).
+    match /proformas/{id} { allow read: if canRead(); allow write: if isOwner(); }
   }
 }

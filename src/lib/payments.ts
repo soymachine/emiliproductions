@@ -37,7 +37,8 @@ export function statusFor(totalCents: number, paidCents: number): InvoiceStatus 
 
 export type PaymentPatch = Pick<Invoice, "status" | "paidAt"> & { payments: Payment[]; paidCents: number };
 
-function patchFor(totalCents: number, payments: Payment[]): PaymentPatch {
+/** Estado de cobro a partir de los cobros y del total (también al cambiar el total de una factura). */
+export function patchFor(totalCents: number, payments: Payment[]): PaymentPatch {
   const sorted = [...payments].sort((a, b) => a.date.localeCompare(b.date));
   const paidCents = sorted.reduce((s, p) => s + p.amountCents, 0);
   const status = statusFor(totalCents, paidCents);

@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarRange, Receipt, Search } from "lucide-react";
+import { CalendarRange, Plus, Receipt, Search } from "lucide-react";
+import { useIsViewer } from "@/components/AuthGate";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge, Card, Empty, ErrorBox, Field, Input, Loading, PageHeader, Select } from "@/components/ui";
+import { Badge, Card, Empty, ErrorBox, Field, Input, LinkButton, Loading, PageHeader, Select } from "@/components/ui";
 import { listInvoices } from "@/lib/db";
 import { formatDate, rangePreset, type RangePreset } from "@/lib/dates";
 import { formatEuros } from "@/lib/money";
@@ -30,6 +31,7 @@ function statusOf(i: Invoice): "pendiente" | "parcial" | "pagada" {
 }
 
 export default function InvoicesPage() {
+  const viewer = useIsViewer();
   const router = useRouter();
   const { data, error, loading } = useAsync(listInvoices);
   const [q, setQ] = useState("");
@@ -72,7 +74,18 @@ export default function InvoicesPage() {
 
   return (
     <>
-      <PageHeader title="Facturas" description="Se crean desde un presupuesto con «Convertir en factura»." />
+      <PageHeader
+        title="Facturas"
+        description="Desde un presupuesto o pro forma («Convertir en factura») o directamente con «Nueva factura»."
+        actions={
+          viewer ? null : (
+            <LinkButton href="/facturas/nueva/">
+              <Plus />
+              Nueva factura
+            </LinkButton>
+          )
+        }
+      />
 
       <Card className="mb-4 flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row">

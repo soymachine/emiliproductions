@@ -8,7 +8,7 @@ import { UndoRedo } from "@tiptap/extensions";
 import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { Bold as BoldIcon } from "lucide-react";
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { parseRichText, serializeRichText, type Segment } from "@/lib/richText";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +45,10 @@ export function BoldTextEditor({
   disabled?: boolean;
   minLines?: number;
 }) {
+  // Siempre la última versión de value/onChange: el editor guarda su callback al crearse.
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+
   const editor = useEditor({
     extensions: [Document, Paragraph, Text, Bold, UndoRedo],
     content: toDoc(value),
@@ -53,7 +57,11 @@ export function BoldTextEditor({
     editorProps: {
       attributes: { class: "outline-none leading-snug whitespace-pre-wrap" },
     },
-    onUpdate: ({ editor }) => onChange(fromDoc(editor.getJSON())),
+    // Solo se avisa si el texto ha cambiado de verdad (no al activar/desactivar la edición, etc.).
+    onUpdate: ({ editor }) => {
+      const v = fromDoc(editor.getJSON());
+      if (v !== latest.current.value) latest.current.onChange(v);
+    },
   });
 
   // Si el texto cambia desde fuera (duplicar línea, cargar artículo…), se refleja en el editor.
@@ -62,7 +70,7 @@ export function BoldTextEditor({
   }, [editor, value]);
 
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    if (editor && editor.isEditable === Boolean(disabled)) editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   const isBold = !!useEditorState({ editor, selector: (ctx) => ctx.editor?.isActive("bold") ?? false });

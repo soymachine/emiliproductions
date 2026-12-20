@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { toInvoiceLines } from "./invoiceLines";
 import { parseRichText, plainText, serializeRichText } from "./richText";
 import { applyDiscount, computeTotals, formatEuros, parseEurosToCents, parsePercent } from "./money";
 import { addDaysIso, formatDate, formatDocNumber, isValidNumberFormat, rangePreset } from "./dates";
-import { paidCentsOf, paymentsOf, pendingCentsOf, withPayment, withoutPayment } from "./payments";
+import { paidCentsOf, patchFor, paymentsOf, pendingCentsOf, withPayment, withoutPayment } from "./payments";
 import { generateDrawing } from "./drawings/generate";
 import { frameColorLabel } from "./drawings/colors";
 import { insetPolygon, measuresLabel, slopedLengthMm } from "./drawings/shapes";
@@ -354,5 +355,19 @@ describe("perfil U", () => {
     expect(d!.items.some((i) => i.t === "text" && i.text === "3000")).toBe(true);
     expect(measuresLabel(p, 3000, 0)).toBe("Largo 3000 mm");
     expect(SEED_ARTICLE_TYPES.some((a) => a.drawing.kind === "perfil-u")).toBe(true);
+  });
+});
+
+describe("facturas modificables", () => {
+  it("las líneas de factura llevan medidas y color en texto", () => {
+    const [l] = toInvoiceLines([
+      { id: "x", articleTypeId: null, description: "Perfil", drawing: drawing("perfil-u", [], { frameColor: "negro" }), widthMm: 3000, heightMm: 0, quantity: 2, unitPriceCents: 1500 },
+    ]);
+    expect(l).toEqual({ description: "Perfil", widthMm: 3000, heightMm: 0, quantity: 2, unitPriceCents: 1500, color: "Negro (RAL 9005)", measuresText: "Largo 3000 mm" });
+  });
+  it("al bajar el total, el estado de cobro se recalcula", () => {
+    const pay = { id: "p", date: "2026-03-01", amountCents: 10000, method: "efectivo" as const, note: "" };
+    expect(patchFor(20000, [pay]).status).toBe("parcial");
+    expect(patchFor(10000, [pay])).toMatchObject({ status: "pagada", paidAt: "2026-03-01", paidCents: 10000 });
   });
 });

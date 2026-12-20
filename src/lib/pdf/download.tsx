@@ -1,7 +1,8 @@
 "use client";
 
 import { loadChunk } from "../chunks";
-import type { CompanySettings, Invoice, Quote } from "../types";
+import { toInvoiceLines } from "../invoiceLines";
+import type { CompanySettings, Invoice, Proforma, Quote } from "../types";
 
 function safeName(s: string) {
   // Sin tildes ni símbolos: algunos navegadores ignoran el nombre si los lleva.
@@ -42,6 +43,23 @@ export async function buildInvoicePdf(invoice: Invoice, company: CompanySettings
   const [{ pdf }, { InvoicePdf }] = await loadChunk(() => Promise.all([import("@react-pdf/renderer"), import("./InvoicePdf")]));
   const blob = await pdf(<InvoicePdf invoice={invoice} company={company} />).toBlob();
   return { blob, filename: `Factura ${invoice.number} ${safeName(invoice.client.name)}.pdf` };
+}
+
+export async function buildProformaPdf(p: Proforma, company: CompanySettings): Promise<BuiltPdf> {
+  const [{ pdf }, { InvoicePdf }] = await loadChunk(() => Promise.all([import("@react-pdf/renderer"), import("./InvoicePdf")]));
+  // La pro forma se pinta con el mismo diseño que la factura.
+  const asInvoice: Invoice = {
+    ...p,
+    quoteId: "",
+    quoteNumber: "",
+    lines: toInvoiceLines(p.lines),
+    notes: "",
+    annotations: p.notes,
+    status: "pendiente",
+    paidAt: null,
+  };
+  const blob = await pdf(<InvoicePdf invoice={asInvoice} company={company} proforma />).toBlob();
+  return { blob, filename: `Factura proforma ${p.number} ${safeName(p.client.name)}.pdf` };
 }
 
 export async function downloadQuotePdf(quote: Quote, company: CompanySettings, layout: "compact" | "large" = "compact") {

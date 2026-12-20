@@ -8,6 +8,7 @@ import { Button, Card, CardTitle, ErrorBox, Field, Input, Select } from "./ui";
 const LABELS: Record<CounterKind, { title: string; plural: string }> = {
   invoice: { title: "Facturas", plural: "facturas" },
   quote: { title: "Presupuestos", plural: "presupuestos" },
+  proforma: { title: "Facturas pro forma", plural: "facturas pro forma" },
 };
 
 /**
@@ -36,8 +37,8 @@ export function NumberingCard({
           options={[thisYear - 1, thisYear, thisYear + 1].map((y) => ({ value: String(y), label: String(y) }))}
         />
       </Field>
-      <div className="grid gap-6 lg:grid-cols-2">
-        {(["invoice", "quote"] as CounterKind[]).map((kind) => (
+      <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+        {(["invoice", "quote", "proforma"] as CounterKind[]).map((kind) => (
           <CounterEditor key={`${kind}-${year}`} kind={kind} year={year} format={formats[kind]} onFormatChange={(v) => onFormatChange(kind, v)} />
         ))}
       </div>

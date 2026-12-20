@@ -30,6 +30,8 @@ export interface CompanySettings {
   quoteNumberFormat: string;
   /** Plantilla del número de factura, p. ej. "F-{AAAA}-{NNN}". */
   invoiceNumberFormat: string;
+  /** Plantilla del número de factura pro forma, p. ej. "PF-{AAAA}-{NNN}". Las instalaciones antiguas no lo tienen. */
+  proformaNumberFormat?: string;
   invoiceFooter: string;
 }
 
@@ -134,8 +136,12 @@ export interface Invoice extends Totals {
   id: string;
   number: string;
   date: string;
+  /** Presupuesto del que sale la factura. Vacío ("") en las facturas hechas directamente o desde una pro forma. */
   quoteId: string;
   quoteNumber: string;
+  /** Factura pro forma de la que sale (si sale de una). */
+  proformaId?: string;
+  proformaNumber?: string;
   clientId: string;
   client: ClientSnapshot;
   lines: InvoiceLine[];
@@ -150,4 +156,26 @@ export interface Invoice extends Totals {
   payments?: Payment[];
   paidCents?: number;
   createdAt: number;
+  /** Última modificación (las facturas se pueden corregir después de crearlas). */
+  updatedAt?: number;
+}
+
+/**
+ * Factura pro forma: una factura «de aviso» (sin validez fiscal) que no depende de ningún presupuesto.
+ * Se puede modificar mientras no se convierta en factura.
+ */
+export interface Proforma extends Totals {
+  id: string;
+  number: string;
+  date: string; // YYYY-MM-DD
+  clientId: string;
+  client: ClientSnapshot;
+  lines: QuoteLine[];
+  vatRate: VatRate;
+  /** Anotaciones: salen en el PDF encima de la forma de pago. */
+  notes: string;
+  /** Factura en la que se ha convertido (null si todavía no). */
+  invoiceId: string | null;
+  createdAt: number;
+  updatedAt: number;
 }
