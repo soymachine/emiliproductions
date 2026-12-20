@@ -53,7 +53,7 @@ export function PaymentsCard({ invoice, onChange, readOnly = false }: { invoice:
 
   return (
     <Card>
-      <CardTitle>Cobros</CardTitle>
+      <CardTitle description="Salen en el PDF de la factura, con lo que queda pendiente.">Cobros</CardTitle>
       <dl className="tabular mb-3 grid grid-cols-2 gap-y-1">
         <dt className="text-muted-foreground">Cobrado</dt>
         <dd className="text-right font-semibold text-emerald-700">{formatEuros(paid)}</dd>

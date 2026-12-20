@@ -1,6 +1,7 @@
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { formatDate } from "../dates";
 import { formatEuros, lineTotalCents } from "../money";
+import { METHOD_LABELS, paidCentsOf, paymentsOf, pendingCentsOf } from "../payments";
 import type { CompanySettings, Invoice } from "../types";
 import { CompanyHeader, Footer, GdprText, LineDescription, measuresLine, qty, s, TotalsBlock } from "./common";
 
@@ -12,6 +13,10 @@ const COL = { desc: 1, qty: 45, price: 80, amount: 85 };
  */
 export function InvoicePdf({ invoice, company, proforma = false }: { invoice: Invoice; company: CompanySettings; proforma?: boolean }) {
   const docName = proforma ? "Factura pro forma" : "Factura";
+  // La pro forma no lleva cobros.
+  const payments = proforma ? [] : [...paymentsOf(invoice)].sort((a, b) => a.date.localeCompare(b.date));
+  const paidCents = proforma ? 0 : paidCentsOf(invoice);
+  const pendingCents = proforma ? 0 : pendingCentsOf(invoice);
   return (
     <Document title={`${docName} ${invoice.number}`} author={company.name}>
       <Page size="A4" style={s.page}>
@@ -65,11 +70,31 @@ export function InvoicePdf({ invoice, company, proforma = false }: { invoice: In
             <Text>{invoice.annotations.trim()}</Text>
           </View>
         ) : null}
-        {company.invoiceFooter || company.iban ? (
+        {company.invoiceFooter || company.iban || payments.length ? (
           <View style={s.notes} wrap={false}>
             <Text style={s.boxLabel}>Forma de pago</Text>
             {company.invoiceFooter ? <Text>{company.invoiceFooter}</Text> : null}
             {company.iban ? <Text style={s.bold}>IBAN: {company.iban}</Text> : null}
+            {payments.length ? (
+              // Cobros ya registrados en la factura y lo que queda pendiente.
+              <View style={{ marginTop: company.invoiceFooter || company.iban ? 8 : 0, paddingTop: company.invoiceFooter || company.iban ? 6 : 0, borderTop: company.invoiceFooter || company.iban ? "0.5pt solid #cbd5e1" : "none" }}>
+                <Text style={[s.bold, { marginBottom: 2 }]}>{pendingCents > 0 ? "Cobros a cuenta recibidos:" : "Factura cobrada en su totalidad:"}</Text>
+                {payments.map((p) => (
+                  <Text key={p.id}>
+                    · {formatDate(p.date)} · {METHOD_LABELS[p.method]}
+                    {p.note?.trim() ? ` (${p.note.trim()})` : ""}: {formatEuros(p.amountCents)}
+                  </Text>
+                ))}
+                <View style={{ flexDirection: "row", gap: 18, marginTop: 4 }}>
+                  <Text>
+                    Total cobrado: <Text style={s.bold}>{formatEuros(paidCents)}</Text>
+                  </Text>
+                  {pendingCents > 0 ? (
+                    <Text style={s.bold}>Pendiente de cobro: {formatEuros(pendingCents)}</Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
