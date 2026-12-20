@@ -1,6 +1,6 @@
 import { frameColor } from "./colors";
 import { insetPolygon, pathFrom, slopedLengthMm, slopedSides, type Pt } from "./shapes";
-import type { Drawing, DrawingParams, LeafType, Primitive } from "./types";
+import { DEFAULT_SHUTTER_BOX_MM, type Drawing, type DrawingParams, type LeafType, type Primitive, type ShutterType } from "./types";
 
 /** Tamaño máximo (en unidades del dibujo) del hueco; el resto es margen para las cotas. */
 const BOX = 240;
@@ -154,6 +154,30 @@ function leafSymbol(c: Cell, isDoor: boolean, color?: string): Primitive[] {
 }
 
 /**
+ * Icono del accionamiento de la persiana, a la derecha y a media altura:
+ * manual = cinta (línea fina con un puntito abajo); motorizada = circulito con una estrella dentro.
+ */
+function shutterIcon(type: ShutterType, cx: number, cy: number): Primitive[] {
+  if (type === "manual") {
+    return [
+      { t: "line", x1: cx, y1: cy - 14, x2: cx, y2: cy + 12, sw: 0.6 },
+      { t: "circle", cx, cy: cy + 13.5, r: 1.6, sw: 0.4, fill: "#000" },
+    ];
+  }
+  const R = 6.5;
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 4.4 : 1.8;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(`${i ? "L" : "M"} ${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return [
+    { t: "circle", cx, cy, r: R, sw: 0.8, fill: "#ffffff" },
+    { t: "path", d: pts.join(" ") + " Z", sw: 0.3, fill: "#000" },
+  ];
+}
+
+/**
  * Genera el dibujo de una ventana/puerta a partir de sus parámetros y medidas (mm).
  * Devuelve primitivas independientes del medio, que se pintan en SVG (web) o en el PDF.
  */
@@ -162,17 +186,36 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   if (p.kind === "inclinado") return generateSloped(p, widthMm, heightMm);
   if (p.kind === "perfil-u") return generateProfileU(p, widthMm);
   const wMm = Math.max(widthMm || 0, 100);
-  const hMm = Math.max(heightMm || 0, 100);
-  const s = Math.min(BOX / wMm, BOX / hMm);
+  const totalMm = Math.max(heightMm || 0, 100);
+  // Persiana: el cajón va encima y forma parte del alto total; la ventana/puerta ocupa el resto.
+  const shutter = p.shutter;
+  const boxMm = shutter ? Math.min(p.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM, totalMm * 0.5) : 0;
+  const hMm = Math.max(totalMm - boxMm, 50);
+  const s = Math.min(BOX / wMm, BOX / (hMm + boxMm));
   const W = wMm * s;
   const H = hMm * s;
-  const ox = PAD;
-  const oy = PAD;
-  const items: Primitive[] = [];
+  const boxH = boxMm * s;
   const isDoor = p.kind === "puerta";
+  // Conjunto con persiana: recuadro que lo engloba todo, con hueco a la derecha para el icono del accionamiento.
+  const ENC = shutter ? 3 : 0;
+  const ICON_W = shutter ? 18 : 0;
+  const ex = PAD;
+  const ey = PAD;
+  const ox = ex + ENC;
+  const oy = ey + boxH + ENC;
+  const encW = ENC + W + ICON_W;
+  const encH = boxH + ENC + H + (isDoor ? 0 : ENC);
+  const items: Primitive[] = [];
+
+  const color = frameColor(p.frameColor)?.fill;
+  if (shutter) {
+    items.push({ t: "rect", x: ex, y: ey, w: encW, h: encH, sw: STROKE_FRAME, fill: "#ffffff" });
+    // Cajón: una fila arriba a todo lo ancho.
+    items.push({ t: "rect", x: ex, y: ey, w: encW, h: boxH, sw: STROKE_FRAME, fill: color ?? "#ffffff" });
+    items.push(...shutterIcon(shutter, ox + W + ICON_W / 2 + ENC / 2, oy + H / 2));
+  }
 
   // Marco
-  const color = frameColor(p.frameColor)?.fill;
   items.push({ t: "rect", x: ox, y: oy, w: W, h: H, sw: STROKE_FRAME, fill: color });
   const ix = ox + FRAME;
   const iy = oy + FRAME;
@@ -182,7 +225,7 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   items.push({ t: "rect", x: ix, y: iy, w: iw, h: ih, sw: STROKE, fill: color ? "#ffffff" : undefined });
   if (isDoor) {
     // Suelo
-    items.push({ t: "line", x1: ox - 4, y1: oy + H, x2: ox + W + 4, y2: oy + H, sw: 2.2 });
+    items.push({ t: "line", x1: ex - 4, y1: oy + H, x2: ex + Math.max(encW, W) + 4, y2: oy + H, sw: 2.2 });
   }
 
   // Reparto del hueco interior en zonas (proporcional a los mm).
@@ -218,7 +261,7 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   const topMm = clamp(p.topFixedMm, hMm * 0.8);
   const botMm = clamp(p.bottomFixedMm, hMm * 0.8);
   const hasH = leftMm > 0 || rightMm > 0;
-  const hasV = topMm > 0 || botMm > 0;
+  const hasV = topMm > 0 || botMm > 0 || boxMm > 0;
 
   const dy1 = oy + H + 16;
   const dy2 = hasH ? dy1 + 40 : dy1;
@@ -229,14 +272,21 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   }
   items.push(...hDim([ox, ox + W], dy2, [widthMm], DIM_TEXT));
 
-  const dx1 = ox + W + 14;
+  const dx1 = Math.max(ox + W, ex + encW) + 14;
   const dx2 = hasV ? dx1 + 54 : dx1;
+  // Con persiana, la cadena empieza por el cajón y la cota total abarca todo el conjunto.
+  const top = shutter ? ey : oy;
   if (hasV) {
-    const ys = [oy, ...(topMm > 0 ? [midY] : []), ...(botMm > 0 ? [midY + midH] : []), oy + H];
-    const mm = [...(topMm > 0 ? [topMm] : []), (heightMm || 0) - topMm - botMm, ...(botMm > 0 ? [botMm] : [])];
+    const ys = [top, ...(shutter ? [oy] : []), ...(topMm > 0 ? [midY] : []), ...(botMm > 0 ? [midY + midH] : []), oy + H];
+    const mm = [
+      ...(shutter ? [boxMm] : []),
+      ...(topMm > 0 ? [topMm] : []),
+      (heightMm || 0) - boxMm - topMm - botMm,
+      ...(botMm > 0 ? [botMm] : []),
+    ];
     items.push(...vDim(ys, dx1, mm, PART_TEXT));
   }
-  items.push(...vDim([oy, oy + H], dx2, [heightMm], DIM_TEXT));
+  items.push(...vDim([top, oy + H], dx2, [heightMm], DIM_TEXT));
 
   return { width: dx2 + 48, height: dy2 + 30, items };
 }

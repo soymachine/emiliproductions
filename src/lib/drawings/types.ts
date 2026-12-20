@@ -40,12 +40,29 @@ export interface DrawingParams {
   rightHeightMm?: number;
   /** Fijo inclinado: qué lado va inclinado (por defecto «arriba», con la base recta abajo). */
   slope?: "arriba" | "abajo";
+  /**
+   * Persiana (solo ventanas y puertas): manual (cinta) o motorizada. Sin valor: sin persiana.
+   * Con persiana, el dibujo engloba todo el conjunto y añade el cajón arriba; el alto de la línea es el total, cajón incluido.
+   */
+  shutter?: ShutterType;
+  /** Alto del cajón de la persiana en mm (por defecto 180). */
+  shutterBoxMm?: number;
 }
+
+export type ShutterType = "manual" | "motor";
+
+export const SHUTTER_LABELS: Record<ShutterType, string> = {
+  manual: "Persiana manual",
+  motor: "Persiana motorizada",
+};
+
+export const DEFAULT_SHUTTER_BOX_MM = 180;
 
 export type Primitive =
   | { t: "rect"; x: number; y: number; w: number; h: number; sw: number; fill?: string }
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; sw: number; dash?: boolean }
   | { t: "path"; d: string; sw: number; fill?: string }
+  | { t: "circle"; cx: number; cy: number; r: number; sw: number; fill?: string }
   | { t: "text"; x: number; y: number; text: string; size: number; anchor: "start" | "middle" | "end" };
 
 export interface Drawing {

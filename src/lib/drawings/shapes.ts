@@ -1,4 +1,4 @@
-import type { DrawingParams } from "./types";
+import { DEFAULT_SHUTTER_BOX_MM, SHUTTER_LABELS, type DrawingParams } from "./types";
 
 export type Pt = { x: number; y: number };
 
@@ -56,5 +56,10 @@ export function measuresLabel(p: DrawingParams | undefined, widthMm: number, hei
     return `Base ${widthMm} · Izq. ${left} · Dcha. ${right} · Inclinado ${slopedLengthMm(widthMm, left, right)} mm`;
   }
   if (p?.kind === "perfil-u") return widthMm > 0 ? `Largo ${widthMm} mm` : "";
-  return widthMm > 0 && heightMm > 0 ? `${widthMm} × ${heightMm} mm` : "";
+  const size = widthMm > 0 && heightMm > 0 ? `${widthMm} × ${heightMm} mm` : "";
+  if (p?.shutter && (p.kind === "ventana" || p.kind === "puerta")) {
+    // El alto incluye el cajón de la persiana.
+    return [size, `${SHUTTER_LABELS[p.shutter]} (cajón ${p.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM} mm)`].filter(Boolean).join(" · ");
+  }
+  return size;
 }

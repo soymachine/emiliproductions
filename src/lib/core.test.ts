@@ -371,3 +371,15 @@ describe("facturas modificables", () => {
     expect(patchFor(10000, [pay])).toMatchObject({ status: "pagada", paidAt: "2026-03-01", paidCents: 10000 });
   });
 });
+
+describe("persianas", () => {
+  it("el cajón va dentro del alto total y se indica en las medidas", () => {
+    const p = drawing("ventana", ["izq", "dcha"], { shutter: "motor", shutterBoxMm: 200 });
+    const d = generateDrawing(p, 1200, 1400)!;
+    const texts = d.items.filter((i) => i.t === "text").map((i) => (i as { text: string }).text);
+    expect(texts).toEqual(expect.arrayContaining(["200", "1200", "1400"]));
+    expect(d.items.some((i) => i.t === "circle")).toBe(true);
+    expect(measuresLabel(p, 1200, 1400)).toBe("1200 × 1400 mm · Persiana motorizada (cajón 200 mm)");
+    expect(measuresLabel(drawing("ventana", ["izq"]), 1200, 1400)).toBe("1200 × 1400 mm");
+  });
+});

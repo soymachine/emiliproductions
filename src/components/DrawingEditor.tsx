@@ -6,7 +6,17 @@ import { FRAME_COLORS } from "@/lib/drawings/colors";
 
 // Radix Select no admite valores vacíos.
 const NO_COLOR = "__sin-color__";
-import { KIND_LABELS, LEAF_LABELS, type DrawingKind, type DrawingParams, type LeafType } from "@/lib/drawings/types";
+const NO_SHUTTER = "__sin-persiana__";
+import {
+  DEFAULT_SHUTTER_BOX_MM,
+  KIND_LABELS,
+  LEAF_LABELS,
+  SHUTTER_LABELS,
+  type DrawingKind,
+  type DrawingParams,
+  type LeafType,
+  type ShutterType,
+} from "@/lib/drawings/types";
 import { Field, Input, Select } from "./ui";
 
 const LEAF_OPTIONS = Object.keys(LEAF_LABELS) as LeafType[];
@@ -113,6 +123,30 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
                 />
               </Field>
             ))}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Persiana">
+              <Select
+                value={value.shutter ?? NO_SHUTTER}
+                onValueChange={(v) =>
+                  set(
+                    v === NO_SHUTTER
+                      ? { shutter: undefined, shutterBoxMm: undefined }
+                      : { shutter: v as ShutterType, shutterBoxMm: value.shutterBoxMm || DEFAULT_SHUTTER_BOX_MM },
+                  )
+                }
+                options={[
+                  { value: NO_SHUTTER, label: "Sin persiana" },
+                  ...(Object.keys(SHUTTER_LABELS) as ShutterType[]).map((k) => ({ value: k, label: SHUTTER_LABELS[k] })),
+                ]}
+              />
+            </Field>
+            {value.shutter ? (
+              <Field label="Alto del cajón (mm)" hint="Va incluido en el alto total.">
+                <NumberInput value={value.shutterBoxMm ?? DEFAULT_SHUTTER_BOX_MM} onChange={(n) => set({ shutterBoxMm: n })} />
+              </Field>
+            ) : null}
           </div>
 
           <button type="button" className="inline-flex items-center gap-1 self-start font-medium text-primary hover:underline" onClick={() => setShowFixed((v) => !v)}>

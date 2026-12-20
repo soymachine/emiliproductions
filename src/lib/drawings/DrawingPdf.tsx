@@ -1,4 +1,4 @@
-import { Line, Path, Rect, Svg, Text } from "@react-pdf/renderer";
+import { Circle, Line, Path, Rect, Svg, Text } from "@react-pdf/renderer";
 import { generateDrawing } from "./generate";
 import type { DrawingParams } from "./types";
 
@@ -39,6 +39,8 @@ export function DrawingPdf({
             );
           case "path":
             return <Path key={i} d={it.d} fill={it.fill ?? "none"} stroke="#000" strokeWidth={it.sw} />;
+          case "circle":
+            return <Circle key={i} cx={it.cx} cy={it.cy} r={it.r} fill={it.fill ?? "none"} stroke="#000" strokeWidth={it.sw} />;
           case "text":
             return (
               <Text key={i} x={it.x} y={it.y} textAnchor={it.anchor} fill="#000" style={{ fontSize: it.size, fontFamily: "Helvetica" }}>
