@@ -96,12 +96,12 @@ export function DrawingEditor({ value, onChange }: { value: DrawingParams; onCha
           <div>
             <span className="text-sm font-medium text-slate-700">Nº de hojas</span>
             <div className="mt-1.5 inline-flex rounded-lg border bg-muted p-1">
-              {[1, 2, 3, 4].map((n) => (
+              {[1, 2, 3, 4, 5, 6].map((n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => setLeafCount(n)}
-                  className={`min-h-10 w-12 rounded-md text-lg font-semibold transition ${value.leaves.length === n ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`min-h-10 w-11 rounded-md text-lg font-semibold transition ${value.leaves.length === n ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {n}
                 </button>
