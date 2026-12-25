@@ -58,6 +58,20 @@ export const SHUTTER_LABELS: Record<ShutterType, string> = {
 
 export const DEFAULT_SHUTTER_BOX_MM = 180;
 
+/**
+ * Relleno especial del vidrio: cada medio lo pinta con el degradado azul y blanco típico
+ * (ver GLASS_STOPS). Va en `fill` de rect y path.
+ */
+export const GLASS_FILL = "glass";
+
+/** Paradas del degradado del vidrio, en diagonal de arriba a la izquierda a abajo a la derecha. */
+export const GLASS_STOPS: { offset: number; color: string }[] = [
+  { offset: 0, color: "#9ccbec" },
+  { offset: 0.45, color: "#e6f3fc" },
+  { offset: 0.55, color: "#ffffff" },
+  { offset: 1, color: "#b3d8f1" },
+];
+
 export type Primitive =
   | { t: "rect"; x: number; y: number; w: number; h: number; sw: number; fill?: string }
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; sw: number; dash?: boolean }

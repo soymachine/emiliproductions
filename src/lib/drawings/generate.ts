@@ -1,6 +1,6 @@
 import { frameColor } from "./colors";
 import { insetPolygon, pathFrom, slopedLengthMm, slopedSides, type Pt } from "./shapes";
-import { DEFAULT_SHUTTER_BOX_MM, type Drawing, type DrawingParams, type LeafType, type Primitive, type ShutterType } from "./types";
+import { DEFAULT_SHUTTER_BOX_MM, GLASS_FILL, type Drawing, type DrawingParams, type LeafType, type Primitive, type ShutterType } from "./types";
 
 /** Tamaño máximo (en unidades del dibujo) del hueco; el resto es margen para las cotas. */
 const BOX = 240;
@@ -87,9 +87,9 @@ function leafSymbol(c: Cell, isDoor: boolean, color?: string): Primitive[] {
   const xm = (x0 + x1) / 2;
 
   if (c.type !== "fijo") {
-    out.push({ t: "rect", x: x0, y: y0, w: x1 - x0, h: y1 - y0, sw: STROKE, fill: color });
-    // Con color, el perfil de la hoja se pinta y el vidrio queda blanco.
-    if (color) out.push({ t: "rect", x: x0 + SASH, y: y0 + SASH, w: x1 - x0 - 2 * SASH, h: y1 - y0 - 2 * SASH, sw: 0.5, fill: "#ffffff" });
+    out.push({ t: "rect", x: x0, y: y0, w: x1 - x0, h: y1 - y0, sw: STROKE, fill: color ?? GLASS_FILL });
+    // Con color, el perfil de la hoja se pinta y el vidrio va dentro.
+    if (color) out.push({ t: "rect", x: x0 + SASH, y: y0 + SASH, w: x1 - x0 - 2 * SASH, h: y1 - y0 - 2 * SASH, sw: 0.5, fill: GLASS_FILL });
   }
 
   const handle = (side: "left" | "right") => {
@@ -257,7 +257,8 @@ export function generateDrawing(p: DrawingParams, widthMm: number, heightMm: num
   leaves.forEach((type, i) => cells.push({ x: midX + i * lw, y: midY, w: lw, h: midH, type }));
 
   for (const c of cells) {
-    items.push({ t: "rect", x: c.x, y: c.y, w: c.w, h: c.h, sw: STROKE });
+    // Los fijos son vidrio en toda la celda; las hojas pintan su vidrio en leafSymbol.
+    items.push({ t: "rect", x: c.x, y: c.y, w: c.w, h: c.h, sw: STROKE, fill: c.type === "fijo" ? GLASS_FILL : undefined });
     items.push(...leafSymbol(c, isDoor, color));
   }
 
@@ -330,7 +331,7 @@ function generateSloped(p: DrawingParams, widthMm: number, heightMm: number): Dr
   const inner = insetPolygon(outer, FRAME);
   const items: Primitive[] = [
     { t: "path", d: pathFrom(outer), sw: STROKE_FRAME, fill: color ?? "#ffffff" },
-    { t: "path", d: pathFrom(inner), sw: STROKE, fill: "#ffffff" },
+    { t: "path", d: pathFrom(inner), sw: STROKE, fill: GLASS_FILL },
   ];
   const cx = inner.reduce((a, q) => a + q.x, 0) / inner.length;
   const cy = inner.reduce((a, q) => a + q.y, 0) / inner.length;
