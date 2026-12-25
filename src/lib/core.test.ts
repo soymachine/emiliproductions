@@ -5,6 +5,7 @@ import { applyDiscount, computeTotals, formatEuros, parseEurosToCents, parsePerc
 import { addDaysIso, formatDate, formatDocNumber, isValidNumberFormat, rangePreset } from "./dates";
 import { paidCentsOf, patchFor, paymentsOf, pendingCentsOf, withPayment, withoutPayment } from "./payments";
 import { generateDrawing } from "./drawings/generate";
+import { GLASS_FILL } from "./drawings/types";
 import { frameColorLabel } from "./drawings/colors";
 import { insetPolygon, measuresLabel, slopedLengthMm } from "./drawings/shapes";
 import { DEFAULT_SETTINGS, drawing, fillQuoteNotes, SEED_ARTICLE_TYPES } from "./defaults";
@@ -283,11 +284,13 @@ describe("color del marco", () => {
   it("pinta el marco y las hojas del color elegido", () => {
     const d = generateDrawing(drawing("ventana", ["izq", "dcha"], { frameColor: "antracita" }), 1200, 1200);
     expect(fills(d).filter((f) => f === "#383e42").length).toBe(3); // marco + 2 hojas
-    expect(fills(d)).toContain("#ffffff"); // vidrio
+    expect(fills(d).filter((f) => f === GLASS_FILL).length).toBe(2); // vidrio de cada hoja
   });
-  it("sin color se ve como siempre", () => {
+  it("sin color, el marco va sin relleno y el vidrio con degradado (también en los fijos)", () => {
     const d = generateDrawing(drawing("ventana", ["izq"]), 1000, 1000);
-    expect(fills(d).filter((f) => f !== "#000")).toEqual([]);
+    expect(fills(d).filter((f) => f !== "#000")).toEqual([GLASS_FILL]);
+    const conFijo = generateDrawing(drawing("ventana", ["izq"], { topFixedMm: 300 }), 1000, 1000);
+    expect(fills(conFijo).filter((f) => f === GLASS_FILL).length).toBe(2);
   });
   it("nombre del color", () => {
     expect(frameColorLabel("antracita")).toBe("Antracita (RAL 7016)");
